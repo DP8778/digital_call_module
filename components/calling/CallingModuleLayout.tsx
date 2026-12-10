@@ -7,6 +7,7 @@ import { COLUMN_LABEL_CS } from "./allowedMoves";
 import ContactDetail from "./ContactDetail";
 import { openAcceptedContactInWork } from "./detailNavigation";
 import { ACTIVITY_LABEL } from "./labels";
+import { filterQueueContacts, sortQueueContacts } from "./queueLogic";
 import OutcomeModal from "./OutcomeModal";
 import NewContactsView from "./NewContactsView";
 import MoveConfirmationModal from "./MoveConfirmationModal";
@@ -74,6 +75,11 @@ export default function CallingModuleLayout() {
     () => board.state?.contacts.find((contact) => contact.id === selectedId) ?? null,
     [board.state, selectedId],
   );
+  const nextContact = useMemo(() => {
+    if (!selectedId || detailOrigin !== "today" || !board.state) return null;
+    const remaining = sortQueueContacts(filterQueueContacts(board.state.contacts, filters));
+    return remaining.find((contact) => contact.id !== selectedId) ?? null;
+  }, [selectedId, detailOrigin, board.state, filters]);
 
   function openContact(contact: Contact) {
     startedContactRef.current = null;
@@ -262,6 +268,7 @@ export default function CallingModuleLayout() {
           originView={detailOrigin}
           onBackToOrigin={() => closeDetail(detailOrigin)}
           onOpenInWork={openInWork}
+          onNextContact={nextContact ? () => { setSelectedId(nextContact.id); setFeedback(null); setNow(Date.now()); } : undefined}
           onDismissFeedback={() => setFeedback(null)}
           onMove={requestMove}
           onRecordOutcome={() => { setNow(Date.now()); setOutcomeOpen(true); }}

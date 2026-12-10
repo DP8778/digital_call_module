@@ -21,6 +21,16 @@ const OPTIONS: { value: CallOutcome; label: string; description: string }[] = [
   { value: "disqualified", label: "Vyřadit kontakt", description: "Ukončí další zpracování kontaktu." },
 ];
 
+function readDraft(id: string): { outcome: CallOutcome | null; note: string; dateValue: string } | null {
+  try {
+    const raw = sessionStorage.getItem(`digital-call-draft-${id}`);
+    if (!raw) return null;
+    const value = JSON.parse(raw);
+    if (typeof value.note !== "string" || typeof value.dateValue !== "string" || ![null, ...OPTIONS.map((option) => option.value)].includes(value.outcome)) return null;
+    return value;
+  } catch { return null; }
+}
+
 function formatDelay(seconds: number): string {
   if (seconds <= 60) return `${seconds} sekund`;
   if (seconds % 3_600 === 0) {
@@ -33,18 +43,24 @@ function formatDelay(seconds: number): string {
 
 export default function OutcomeModal({ contact, now, onClose, onSubmit }: { contact: Contact; now: number; onClose: () => void; onSubmit: (input: OutcomeInput) => SubmitResult }) {
   const initialRecommendation = getRecommendedFollowUpAt(contact, now);
-  const [outcome, setOutcome] = useState<CallOutcome>("no_answer");
-  const [note, setNote] = useState("");
+  const [draft] = useState(() => readDraft(contact.id));
+  const [outcome, setOutcome] = useState<CallOutcome | null>(draft?.outcome ?? null);
+  const [note, setNote] = useState(draft?.note ?? "");
   const [clockNow, setClockNow] = useState(now);
   const [recommendationBase, setRecommendationBase] = useState(now);
   const [recommendedAt, setRecommendedAt] = useState(initialRecommendation);
-  const [useRecommended, setUseRecommended] = useState(true);
-  const [dateValue, setDateValue] = useState(() => toPragueDateTimeInput(ceilToMinute(initialRecommendation)));
+  const [useRecommended, setUseRecommended] = useState(false);
+  const [dateValue, setDateValue] = useState(() => draft?.dateValue || toPragueDateTimeInput(addPragueCalendarDays(now, 1, 9)));
   const [error, setError] = useState("");
   const [invalidDate, setInvalidDate] = useState(false);
   const groupName = useId();
   const noteId = useId();
   const dateId = useId();
+
+  useEffect(() => {
+    if (outcome === null && !note && !draft) return;
+    try { sessionStorage.setItem(`digital-call-draft-${contact.id}`, JSON.stringify({ outcome, note, dateValue })); } catch { /* Demo may run without storage. */ }
+  }, [contact.id, outcome, note, dateValue, draft]);
 
   useEffect(() => {
     const timer = window.setInterval(() => setClockNow(Date.now()), 1_000);
@@ -55,7 +71,7 @@ export default function OutcomeModal({ contact, now, onClose, onSubmit }: { cont
     () => Math.round((recommendedAt - recommendationBase) / 1_000),
     [recommendationBase, recommendedAt],
   );
-  const showsCustomDate = outcome !== "disqualified" && (outcome !== "no_answer" || !useRecommended);
+  const showsCustomDate = outcome !== null && outcome !== "disqualified" && (outcome !== "no_answer" || !useRecommended);
   const dateLabel = outcome === "meeting_booked" ? "Termín schůzky" : "Další hovor";
 
   function refreshRecommendation(referenceTime: number) {
@@ -72,16 +88,14 @@ export default function OutcomeModal({ contact, now, onClose, onSubmit }: { cont
     setError("");
     setInvalidDate(false);
     setClockNow(currentTime);
-    if (value === "no_answer") {
-      setUseRecommended(true);
-      refreshRecommendation(currentTime);
-    }
+    if (value === "no_answer") setUseRecommended(false);
     if (value === "meeting_booked") setDateValue(toPragueDateTimeInput(addPragueCalendarDays(currentTime, 1, 10)));
     if (value === "call_later") setDateValue(toPragueDateTimeInput(addPragueCalendarDays(currentTime, 1, 9)));
   }
 
   function handleSubmit(event: React.FormEvent) {
     event.preventDefault();
+    if (!outcome) { setError("Vyberte, jak hovor dopadl."); return; }
     const submittedAt = Date.now();
     setClockNow(submittedAt);
     const scheduledAt = outcome === "disqualified"
@@ -97,7 +111,10 @@ export default function OutcomeModal({ contact, now, onClose, onSubmit }: { cont
       return;
     }
     const result = onSubmit({ outcome, note, scheduledAt });
-    if (result.accepted) onClose();
+    if (result.accepted) {
+      try { sessionStorage.removeItem(`digital-call-draft-${contact.id}`); } catch { /* No persistent storage available. */ }
+      onClose();
+    }
     else {
       setInvalidDate(result.reason === "expired");
       setError(result.reason === "expired" && outcome === "no_answer" && useRecommended
@@ -121,13 +138,15 @@ export default function OutcomeModal({ contact, now, onClose, onSubmit }: { cont
           </div>
         </fieldset>
 
+        <p className="dc-text-muted text-sm">Kontext: {contact.subtype} · {contact.city}{contact.history.findLast((entry) => entry.note)?.note ? ` · ${contact.history.findLast((entry) => entry.note)?.note}` : ""}</p>
+
         {outcome === "no_answer" ? (
           <fieldset aria-describedby={error && useRecommended && invalidDate ? `${dateId}-error` : undefined}>
             <legend className="dc-text-primary text-sm font-semibold">Kdy se ozvat znovu?</legend>
             <div className="mt-2 grid gap-2">
               <label data-selected={useRecommended} className="choice-card flex cursor-pointer gap-3 p-3">
                 <input type="radio" name="follow-up-mode" checked={useRecommended} onChange={() => { setUseRecommended(true); setError(""); setInvalidDate(false); }} className="choice-radio mt-1" />
-                <span className="min-w-0"><span className="dc-text-primary flex items-center gap-1.5 text-sm font-semibold"><Clock3 className="dc-text-muted size-4" aria-hidden="true" />Použít přesné doporučení</span><span className="dc-text-primary mt-1 block text-sm">Za {formatDelay(exactDelaySeconds)} · {relativeDayLabel(recommendedAt, clockNow)} · přesně {formatPragueTimeWithSeconds(recommendedAt)}</span><span className="dc-text-muted mt-1 block text-xs leading-relaxed">Zděděný, dosud nepotvrzený interval z původního prototypu. Uloží se přesně na sekundy.</span></span>
+                <span className="min-w-0"><span className="dc-text-primary flex items-center gap-1.5 text-sm font-semibold"><Clock3 className="dc-text-muted size-4" aria-hidden="true" />Experimentální krátký interval</span><span className="dc-text-primary mt-1 block text-sm">Za {formatDelay(exactDelaySeconds)} · {relativeDayLabel(recommendedAt, clockNow)} · přesně {formatPragueTimeWithSeconds(recommendedAt)}</span><span className="dc-text-muted mt-1 block text-xs leading-relaxed">Nepotvrzené pravidlo prototypu; může vypršet během zápisu. Výchozí je vlastní termín.</span></span>
               </label>
               <label data-selected={!useRecommended} className="choice-card flex cursor-pointer gap-3 p-3">
                 <input type="radio" name="follow-up-mode" checked={!useRecommended} onChange={() => { const currentTime = Date.now(); setUseRecommended(false); setDateValue(toPragueDateTimeInput(ceilToMinute(Math.max(recommendedAt, currentTime + 60_000)))); setClockNow(currentTime); setError(""); setInvalidDate(false); }} className="choice-radio mt-1" />
@@ -152,7 +171,7 @@ export default function OutcomeModal({ contact, now, onClose, onSubmit }: { cont
         ) : null}
 
         <div>
-          <label htmlFor={noteId} className="dc-text-primary text-sm font-semibold">Krátká poznámka <span className="dc-text-muted font-normal">(volitelné)</span></label>
+          <label htmlFor={noteId} className="dc-text-primary text-sm font-semibold">Krátká poznámka <span className="dc-text-muted font-normal">(volitelné · rozepsané zůstane v tomto prohlížeči)</span></label>
           <textarea id={noteId} value={note} onChange={(event) => setNote(event.target.value)} rows={3} maxLength={280} placeholder="Co bude užitečné vědět při dalším kontaktu?" className="field mt-2 w-full resize-y px-3 py-2.5 text-sm" />
           <div className="dc-text-faint mt-1 text-right text-xs">{note.length}/280</div>
         </div>

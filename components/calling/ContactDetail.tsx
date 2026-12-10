@@ -3,12 +3,12 @@
 import { AlertCircle, ArrowLeft, CalendarClock, CheckCircle2, ChevronDown, Clock3, Mail, MapPin, Phone, PhoneCall, Play } from "lucide-react";
 import AccessibleModal from "./AccessibleModal";
 import { allowedMoves, COLUMN_LABEL_CS } from "./allowedMoves";
-import { ACTIVITY_LABEL, SOURCE_LABEL, TYPE_LABEL } from "./labels";
+import { SOURCE_LABEL, TYPE_LABEL } from "./labels";
 import { formatAttemptCount } from "./queueLogic";
 import { getQueuePresentation } from "./queuePresentation";
 import { getAttemptCount } from "./stateLogic";
 import StatusPill from "./StatusPill";
-import { formatContextualPragueDateTime, formatPragueDateTime, formatPragueDateTimePrecise } from "./time";
+import { formatPragueDateTime, formatPragueDateTimePrecise } from "./time";
 import type { ActionFeedback, ColumnId, Contact } from "./types";
 import type { CallingView } from "./uiState";
 
@@ -21,6 +21,7 @@ export default function ContactDetail({
   originView,
   onBackToOrigin,
   onOpenInWork,
+  onNextContact,
   onDismissFeedback,
   onMove,
   onRecordOutcome,
@@ -34,6 +35,7 @@ export default function ContactDetail({
   originView: CallingView;
   onBackToOrigin: () => void;
   onOpenInWork: () => void;
+  onNextContact?: () => void;
   onDismissFeedback: () => void;
   onMove: (target: ColumnId) => void;
   onRecordOutcome: () => void;
@@ -82,10 +84,14 @@ export default function ContactDetail({
   return (
     <AccessibleModal title={contact.name} description={`${contact.subtype} · ${contact.city}`} onClose={onClose} size="lg" active={active}>
       <div className="p-4 sm:p-5">
+        <div className="mb-4 flex flex-wrap items-center justify-between gap-2 rounded-xl border px-3 py-2 text-sm" style={{ borderColor: "var(--dc-border)" }}>
+          <span className="dc-text-muted">{contact.subtype} · {contact.city}</span>
+          <span className="dc-text-primary font-semibold">{contact.phone} <span className="dc-text-faint text-xs font-normal">· demo, nelze vytáčet</span></span>
+        </div>
         {feedback ? (
           <section role="status" className={`${feedback.tone === "error" ? "tone-danger" : "tone-success"} mb-5 rounded-2xl border p-4`}>
             <div className="flex gap-3">{feedback.tone === "error" ? <AlertCircle className="mt-0.5 size-5 shrink-0" aria-hidden="true" /> : <CheckCircle2 className="mt-0.5 size-5 shrink-0" aria-hidden="true" />}<div className="min-w-0 flex-1"><h3 className="font-semibold">{feedback.title}</h3><p className="mt-1 text-sm">{feedback.description}</p><div className="mt-2"><StatusPill status={contact.status} /></div>{feedback.nextStep ? <p className="mt-2 text-sm font-semibold">Další krok: {feedback.nextStep}</p> : null}</div></div>
-            <div className="mt-4 flex flex-wrap gap-2 pl-8"><button type="button" onClick={onBackToOrigin} className="button-secondary h-10 px-3"><ArrowLeft className="size-4" aria-hidden="true" />{originView === "new" ? "Zpět k novým kontaktům" : "Zpět do fronty"}</button>{originView === "new" && contact.status === "to_call" ? <button type="button" onClick={onOpenInWork} className="button-secondary h-10 px-3">Otevřít v K řešení</button> : null}<button type="button" onClick={onDismissFeedback} className="button-quiet h-10 px-3">Zůstat v detailu</button></div>
+            <div className="mt-4 flex flex-wrap gap-2 pl-8"><button type="button" onClick={onBackToOrigin} className="button-secondary h-10 px-3"><ArrowLeft className="size-4" aria-hidden="true" />{originView === "new" ? "Zpět k novým kontaktům" : "Zpět do fronty"}</button>{onNextContact && feedback.tone !== "error" ? <button type="button" onClick={onNextContact} className="button-primary h-10 px-3">Otevřít další kontakt ve výběru</button> : null}{originView === "new" && contact.status === "to_call" ? <button type="button" onClick={onOpenInWork} className="button-secondary h-10 px-3">Otevřít v K řešení</button> : null}<button type="button" onClick={onDismissFeedback} className="button-quiet h-10 px-3">Zůstat v detailu</button></div>
           </section>
         ) : null}
 
@@ -116,9 +122,7 @@ export default function ContactDetail({
               <div className="flex items-center justify-between gap-3"><h3 id="next-step-heading" className="dc-text-primary text-sm font-semibold">Příští krok</h3>{!isTerminal ? <button type="button" onClick={onSchedule} className="button-secondary min-h-9 px-3 py-1.5 text-xs">{contact.nextActivity ? "Upravit termín" : "Naplánovat aktivitu"}</button> : null}</div>
               {isTerminal ? (
                 <div className="tone-neutral mt-3 rounded-2xl border p-4 text-sm">Proces je uzavřený. V tomto stavu nelze plánovat novou aktivitu.</div>
-              ) : contact.nextActivity ? (
-                <div className="next-step-card tone-neutral mt-2.5 flex gap-3 rounded-2xl border p-3.5">{attention.kind === "overdue" ? <AlertCircle className="urgency-overdue-ink mt-0.5 size-5 shrink-0" aria-hidden="true" /> : <CalendarClock className="dc-text-muted mt-0.5 size-5 shrink-0" aria-hidden="true" />}<div><div className="dc-text-primary font-semibold">{attention.kind === "overdue" ? <><span className="urgency-overdue-ink">Po termínu</span> · </> : null}{ACTIVITY_LABEL[contact.nextActivity.type]}</div><div className="dc-text-muted mt-1 text-sm">{formatContextualPragueDateTime(contact.nextActivity.dueAt, now)}</div></div></div>
-              ) : attention.kind === "ready" ? (
+              ) : contact.nextActivity ? null : attention.kind === "ready" ? (
                 <div className="next-step-card tone-neutral mt-3 flex gap-3 rounded-2xl border p-3.5 text-sm"><PhoneCall className="urgency-ready-ink mt-0.5 size-5 shrink-0" aria-hidden="true" /><div><div className="urgency-ready-ink font-semibold">Připraveno k hovoru</div><p className="dc-text-muted mt-1">Kontakt nemá naplánovaný termín; hovor lze řešit nyní.</p></div></div>
               ) : (
                 <div className="next-step-card tone-neutral mt-3 flex gap-3 rounded-2xl border border-dashed p-3.5 text-sm"><CalendarClock className="urgency-ready-ink mt-0.5 size-5 shrink-0" aria-hidden="true" /><div><div className="urgency-ready-ink font-semibold">Chybí další krok</div><p className="dc-text-muted mt-1">Kontakt nemá naplánovanou příští aktivitu.</p></div></div>
