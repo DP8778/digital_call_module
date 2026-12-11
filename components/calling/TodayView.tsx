@@ -12,7 +12,7 @@ import {
   getFirstAttentionContact,
   getQueueGroup,
   getQueueSummary,
-  sortQueueContacts,
+  orderWorkQueue,
   type QueueGroupId,
 } from "./queueLogic";
 import { getQueuePresentation } from "./queuePresentation";
@@ -24,9 +24,10 @@ import type { ColumnId, Contact } from "./types";
 
 const GROUP_META: Record<QueueGroupId, { title: string; description: string }> = {
   missed: { title: "Zmeškané", description: "Termín už uplynul — rozhodněte o dalším kroku" },
-  today: { title: "Dnes", description: "Připravené nyní nebo naplánované na zbytek dne" },
-  later: { title: "Později", description: "Aktivity po dnešku; nyní nevyžadují zásah" },
+  ready: { title: "Připraveno k hovoru", description: "Bez domluveného termínu · lze řešit nyní" },
+  today: { title: "Dnes naplánováno", description: "Domluvené aktivity na zbytek dne" },
   unscheduled: { title: "Bez termínu", description: "Kontakty bez určené příští aktivity" },
+  later: { title: "Později", description: "Aktivity po dnešku; nyní nevyžadují zásah" },
 };
 
 type Props = {
@@ -42,6 +43,7 @@ type Props = {
 
 function QueueContactRow({ contact, now, selected, index, onOpen }: { contact: Contact; now: number; selected: boolean; index: number; onOpen: () => void }) {
   const presentation = getQueuePresentation(contact, now);
+  const note = [...contact.history].sort((a,b) => b.at-a.at).find(entry => entry.note && ["call_attempt", "note", "activity_completed"].includes(entry.type))?.note;
   const urgencyInk = presentation.kind === "overdue"
     ? "urgency-overdue-ink"
     : presentation.kind === "ready" || presentation.kind === "missing"
@@ -57,6 +59,7 @@ function QueueContactRow({ contact, now, selected, index, onOpen }: { contact: C
           {presentation.dueAt !== null ? <time dateTime={new Date(presentation.dueAt).toISOString()} className="dc-text-muted text-sm font-medium lg:w-[150px] lg:shrink-0">{formatPragueDateTimePrecise(presentation.dueAt)}</time> : null}
           {presentation.badge ? <span className={`queue-urgency-label ${urgencyInk}`}>{presentation.kind === "overdue" ? <AlertCircle className="size-3.5 shrink-0" aria-hidden="true" /> : presentation.kind === "ready" ? <PhoneCall className="size-3.5 shrink-0" aria-hidden="true" /> : presentation.kind === "missing" ? <CalendarClock className="size-3.5 shrink-0" aria-hidden="true" /> : null}{presentation.badge}</span> : null}
         </div>
+        {note ? <p className="dc-text-muted mt-1 line-clamp-1 text-sm">{note}</p> : null}
         <div className="dc-text-faint mt-1 text-xs">{SOURCE_LABEL[contact.source]} · {formatAttemptCount(getAttemptCount(contact))}</div>
       </div>
       <div className="flex items-center justify-between gap-3 sm:justify-end"><StatusPill status={contact.status} /></div>
@@ -71,8 +74,8 @@ export default function TodayView({ contacts, now, filters, selectedId, onFilter
   const filtersActive = filters.query.trim() !== "" || filters.source !== "all" || filters.status !== "all";
 
   const filteredContacts = useMemo(() => {
-    return sortQueueContacts(filterQueueContacts(contacts, filters));
-  }, [contacts, filters]);
+    return orderWorkQueue(filterQueueContacts(contacts, filters), now);
+  }, [contacts, filters, now]);
 
   const groups = useMemo(() => (Object.keys(GROUP_META) as QueueGroupId[]).map((id) => ({
     id,
@@ -93,7 +96,7 @@ export default function TodayView({ contacts, now, filters, selectedId, onFilter
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div>
             <p className="eyebrow">Pracovní fronta</p>
-            <h1 id="queue-heading" tabIndex={-1} className="dc-text-primary focus-ring mt-1 rounded-lg text-2xl font-bold tracking-[-0.035em] sm:text-[2rem]">Dnes / K řešení</h1>
+            <h1 id="queue-heading" tabIndex={-1} className="dc-text-primary focus-ring mt-1 rounded-lg text-2xl font-bold tracking-[-0.035em] sm:text-[2rem]">K řešení</h1>
             <p className="dc-text-muted mt-1.5 max-w-2xl text-sm leading-relaxed">Nejdřív vyřešte prošlé termíny a kontakty připravené k hovoru.</p>
           </div>
           <button type="button" onClick={onResetDemo} className="button-quiet ml-auto h-9 shrink-0 gap-1.5 px-2 text-xs"><RotateCcw className="size-3.5" aria-hidden="true" />Obnovit demo</button>
@@ -113,7 +116,7 @@ export default function TodayView({ contacts, now, filters, selectedId, onFilter
           {filtersActive ? <p className="queue-panel-selection w-full">Ve výběru: {formatCzechCount(summary.selectionResults, ["výsledek", "výsledky", "výsledků"])} · {formatCzechCount(summary.selectionAttention, ["naléhavý úkol", "naléhavé úkoly", "naléhavých úkolů"])}</p> : null}
         </div>
         <div className="lg:justify-self-end">
-          {firstAttention ? <button type="button" onClick={() => onOpenContact(firstAttention)} className="button-primary queue-panel-action w-full justify-between gap-4 pl-4 pr-1.5 lg:w-auto"><span>Otevřít první kontakt</span><span className="button-icon-slot" aria-hidden="true"><ArrowRight className="size-4" /></span></button>
+          {firstAttention ? <button type="button" onClick={() => onOpenContact(firstAttention)} className="button-primary queue-panel-action w-full justify-between gap-4 pl-4 pr-1.5 lg:w-auto"><span>Pokračovat ve výběru</span><span className="button-icon-slot" aria-hidden="true"><ArrowRight className="size-4" /></span></button>
             : filtersActive && summary.attentionTotal > 0 ? <button type="button" onClick={clearFilters} className="button-primary queue-panel-action w-full justify-between gap-4 pl-4 pr-1.5 lg:w-auto"><span>Zobrazit celou frontu</span><span className="button-icon-slot" aria-hidden="true"><ArrowRight className="size-4" /></span></button>
               : <button type="button" className="button-primary queue-panel-action w-full lg:w-auto" disabled>Nic naléhavého k otevření</button>}
           {filtersActive && !firstAttention && summary.attentionTotal > 0 ? <p className="queue-panel-muted mt-2 max-w-[250px] text-xs lg:text-right">Ve výběru není naléhavý kontakt.</p> : null}

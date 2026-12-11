@@ -67,18 +67,9 @@ Povolené přechody jsou jediným zdrojem pravdy v `allowedMoves.ts`:
 
 ## Časová pravidla a předpoklady
 
-Původní text pohovorového zadání není k dispozici. Následující intervaly byly nalezeny v původním kódu a jsou zachované jako **nepotvrzený zděděný předpoklad**, nikoli jako ověřené produktové pravidlo.
+Výsledek hovoru vyžaduje výslovně zvolený budoucí termín, pokud jednání nekončí. Krátká automatická doporučení podle zdroje byla odstraněna. Rychlé volby „Zítra v 9:00“ a „Pozítří v 9:00“ pouze vyplní upravitelný termín.
 
-| Událost | Tipař | FB / call centrum | Inzerce | Chování |
-| --- | ---: | ---: | ---: | --- |
-| Doporučený follow-up po 1. nedovolání | 60 s | 1 h | 24 h | Nabídne přesné doporučení, nebo vlastní minutový termín. |
-| Doporučený follow-up po dalším nedovolání | 30 s | 30 min | 12 h | Počet pokusů se čte z historie; přesné doporučení se nezaokrouhluje. |
-| Tolerance po termínu naplánovaného hovoru | 20 s | 1 h | 1 h | Po uplynutí jednou změní `call_later → to_call`; nevytvoří pokus a zachová zmeškaný termín. |
-| Termín schůzky uplyne | — | — | — | Schůzka se označí jako zmeškaná, stav se automaticky nemění. |
-
-Původní nekonečné obnovování zámku v „K provolání“ bylo odstraněno. Časové zpracování je idempotentní: opakované vyhodnocení stejné situace nevytváří další přesun ani událost.
-
-U výsledku „Nedovoláno“ jsou krátké zděděné intervaly zobrazené jako samostatná přesná volba a ukládají se na sekundy. Vlastní termín používá nativní `datetime-local` s minutovou přesností. Obě cesty se při potvrzení znovu ověřují proti aktuálnímu času; stejná podmínka je v čisté stavové logice.
+Jednorázový přechod naplánovaného hovoru do připraveného stavu zatím zachovává původní toleranci (tipař 20 s, ostatní zdroje 1 h). Tato zděděná tolerance není ověřeným produktovým pravidlem. Fronta ukazuje prošlý termín ihned, nezávisle na tomto přechodu.
 
 Všechny vstupy a výstupy termínů používají `Europe/Prague`. Převod odmítne neexistující lokální čas při změně na letní čas; testy pokrývají 23hodinový i 25hodinový den.
 
@@ -88,7 +79,7 @@ Stav kontaktů se ukládá do `localStorage` pod verzovaným klíčem `obvolavan
 
 Pokud se úložiště vůbec nepodaří přečíst, demo dál funguje v paměti, ale automatické ukládání zůstane pro tuto relaci vypnuté, aby výchozí dataset nepřepsal neznámý původní stav. Vědomě potvrzený reset smí zápis zkusit a po úspěchu persistenci znovu povolí. Pokud selže zápis po úspěšném čtení, další akce dál fungují v paměti a UI pravdivě upozorní, že změny nemusí zůstat zachované.
 
-Pracovní UI výběr má samostatný verzovaný klíč `obvolavani-portfolio-ui-v1` v `sessionStorage`. Obsahuje pohled a oddělené filtry fronty a Nových kontaktů; starší platný UI záznam se načte s výchozími filtry nového pohledu. Nemění schéma kontaktů a nikdy neobnovuje otevřený dialog ani rozpracovaný formulář. Neplatné enum hodnoty, JSON nebo blokované úložiště vedou k bezpečnému výchozímu pohledu. Nové syntetické položky jsou součástí výchozího datasetu, ale existující platně uložená data se nepřepisují; v takovém prohlížeči budou dostupné až po vědomém obnovení dema.
+Pracovní UI výběr má samostatný verzovaný klíč `obvolavani-portfolio-ui-v1` v `sessionStorage`. Obsahuje pohled a oddělené filtry fronty a Nových kontaktů; starší platný UI záznam se načte s výchozími filtry nového pohledu. Nemění schéma kontaktů a nikdy neobnovuje otevřený dialog . Neplatné enum hodnoty, JSON nebo blokované úložiště vedou k bezpečnému výchozímu pohledu. Nové syntetické položky jsou součástí výchozího datasetu, ale existující platně uložená data se nepřepisují; v takovém prohlížeči budou dostupné až po vědomém obnovení dema.
 
 ## Podklady pro screenshoty
 
@@ -108,3 +99,14 @@ Pracovní UI výběr má samostatný verzovaný klíč `obvolavani-portfolio-ui-
 - Stav je lokální pro jeden prohlížeč.
 - Neproběhl výzkum s reálnými makléři ani měření obchodního dopadu.
 - Zdrojově závislé intervaly čekají na porovnání s původním pohovorovým zadáním.
+
+## Pracovní detail – druhá UX iterace
+
+- Kontext a poslední dohoda vlevo, inline zápis vpravo; na mobilu pod sebou.
+- Poznámka je samostatný zápis bez pokusu o hovor. Rozepsané hodnoty se ukládají do `sessionStorage` podle kontaktu (`dc-work-*`), odděleně od přijatých změn.
+- „Uložit a další“ postupuje zachyceným pořadím aktuálního výběru. Na konci se vrátí do původního pohledu.
+- Schůzka podporuje nabrání, pokračování jednání, přesunutí, neuskutečnění a ukončení. Nevytváří pokusy o hovor.
+- Uzavřený kontakt lze znovu otevřít s důvodem. Historie se nemaže.
+- Proces na užších displejích používá svislé rozložení místo povinného horizontálního posouvání.
+
+Ověření: unit testy doménových přechodů, pořadí fronty a ochrany proti duplicitnímu zápisu; lint, TypeScript a produkční sestavení. Tato iterace zatím nemá dokončené vizuální ani uživatelské testování s makléři.

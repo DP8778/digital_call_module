@@ -6,7 +6,6 @@ import {
   CALL_READY_GRACE_MS,
   createContactMoveDraft,
   getAttemptCount,
-  getRecommendedFollowUpAt,
   moveContact,
   recordCallOutcome,
   restoreDemoState,
@@ -152,7 +151,7 @@ describe("stavová logika dema", () => {
   it("započítá pokus pouze při uložení výsledku", () => {
     const initial = createDemoState(NOW);
     const before = getAttemptCount(contact(initial, "demo-4"));
-    const next = recordCallOutcome(initial, "demo-4", { outcome: "no_answer", note: "Bez odezvy" }, NOW);
+    const next = recordCallOutcome(initial, "demo-4", { outcome: "no_answer", note: "Bez odezvy", scheduledAt: NOW + 86400000 }, NOW);
     const updated = contact(next, "demo-4");
 
     expect(getAttemptCount(updated)).toBe(before + 1);
@@ -221,11 +220,11 @@ describe("stavová logika dema", () => {
     expect(contact(initial, "demo-7").nextActivity).toBeNull();
   });
 
-  it("vypršené krátké doporučení nepřidá pokus ani nepotvrdí výsledek", () => {
+  it("vypršený zvolený termín nepřidá pokus ani nepotvrdí výsledek", () => {
     const demo = createDemoState(NOW);
     const initial = { ...demo, contacts: demo.contacts.map((item) => item.id === "demo-11" ? { ...item, status: "to_call" as const } : item) };
     const original = contact(initial, "demo-11");
-    const recommendedAt = getRecommendedFollowUpAt(original, NOW);
+    const recommendedAt = NOW + 30_000;
     const result = applyBoardOperation(initial, { kind: "outcome", contactId: original.id, input: { outcome: "no_answer", note: "Rozepsaná poznámka", scheduledAt: recommendedAt } }, recommendedAt);
 
     expect(recommendedAt).toBe(NOW + 30_000);
@@ -249,13 +248,9 @@ describe("stavová logika dema", () => {
     expect(getAttemptCount(contact(first.state, "demo-4"))).toBe(getAttemptCount(first.contact));
   });
 
-  it("zachová přesné krátké intervaly tipaře 60 a 30 sekund", () => {
+  it("bez výslovného termínu dalšího hovoru nevytvoří pokus", () => {
     const initial = createDemoState(NOW);
-    const first = contact(initial, "demo-4");
-    const later = contact(initial, "demo-11");
-
-    expect(getRecommendedFollowUpAt(first, NOW)).toBe(NOW + 60_000);
-    expect(getRecommendedFollowUpAt(later, NOW)).toBe(NOW + 30_000);
+    expect(recordCallOutcome(initial, "demo-4", { outcome: "no_answer", note: "Bez odezvy" }, NOW)).toBe(initial);
   });
 
   it("expirace hovoru provede právě jeden přechod bez nového pokusu", () => {
