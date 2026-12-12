@@ -2,6 +2,7 @@
 
 import { ArrowUpRight, ChevronDown, ChevronRight, Inbox, RotateCcw, Search, X } from "lucide-react";
 import { useMemo } from "react";
+import ContactSearchInput from "./ContactSearchInput";
 import { SOURCE_LABEL, TYPE_LABEL } from "./labels";
 import { availableValues } from "./newContactOptions";
 import { filterNewContacts, getNewContacts } from "./newContactsLogic";
@@ -45,7 +46,7 @@ export default function NewContactsView({ contacts, filters, selectedId, onFilte
 
     <section aria-label="Výběr nových kontaktů" className="new-filter-panel carbon-surface mb-3 p-3 sm:mb-5 sm:p-5">
       <div className="grid gap-4 lg:grid-cols-[minmax(240px,1.5fr)_minmax(0,2.5fr)] lg:items-end">
-        <label className="new-filter-control" data-active={Boolean(filters.query.trim())}><span className="carbon-muted mb-1.5 block text-xs font-semibold">Hledat příležitost</span><span className="relative block"><Search className="dc-text-faint pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2" aria-hidden="true" /><input type="search" value={filters.query} onChange={(event) => set({ query: event.target.value })} placeholder="Nemovitost, lokalita, jméno…" className="field new-filter-field h-11 w-full pl-9 pr-3 text-sm" /></span></label>
+        <label className="new-filter-control" data-active={Boolean(filters.query.trim())}><span className="carbon-muted mb-1.5 block text-xs font-semibold">Hledat příležitost</span><span className="relative block"><Search className="dc-text-faint pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2" aria-hidden="true" /><ContactSearchInput value={filters.query} onChange={(event) => set({ query: event.target.value })} className="field new-filter-field h-11 w-full pl-9 pr-3 text-sm" /></span></label>
         <div className="hidden grid-cols-2 gap-3 sm:grid xl:grid-cols-4">{extraFilters()}</div>
       </div>
       <details className="new-mobile-filters mt-2 sm:hidden"><summary className="carbon-link focus-ring flex min-h-10 cursor-pointer items-center gap-2 rounded-lg text-sm font-semibold">Další filtry{additionalCount ? <span className="carbon-count rounded-lg px-2 py-0.5 text-xs text-white">{additionalCount} aktivní</span> : null}<ChevronDown className="size-4" aria-hidden="true" /></summary><div className="mt-2 grid grid-cols-2 gap-3">{extraFilters()}</div></details>

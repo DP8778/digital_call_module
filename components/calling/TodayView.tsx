@@ -2,6 +2,7 @@
 
 import { AlertCircle, ArrowRight, CalendarClock, ChevronRight, CircleCheck, Inbox, PhoneCall, RotateCcw, Search } from "lucide-react";
 import { useMemo } from "react";
+import ContactSearchInput from "./ContactSearchInput";
 import ActiveFilters from "./ActiveFilters";
 import { COLUMN_LABEL_CS } from "./allowedMoves";
 import { SOURCE_LABEL } from "./labels";
@@ -128,7 +129,7 @@ export default function TodayView({ contacts, now, filters, selectedId, onFilter
           <span className="dc-text-muted mb-1.5 block text-xs font-semibold">Hledat kontakt</span>
           <span className="relative block">
             <Search className="dc-text-faint pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2" aria-hidden="true" />
-            <input type="search" value={filters.query} data-selected={Boolean(filters.query.trim())} onChange={(event) => onFiltersChange({ ...filters, query: event.target.value })} placeholder="Jméno, město, nemovitost…" className="field h-11 w-full pl-9 pr-3 text-sm" />
+            <ContactSearchInput value={filters.query} data-selected={Boolean(filters.query.trim())} onChange={(event) => onFiltersChange({ ...filters, query: event.target.value })} className="field h-11 w-full pl-9 pr-3 text-sm" />
           </span>
         </label>
         <label className="min-w-0">
