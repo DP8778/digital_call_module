@@ -2,6 +2,7 @@
 
 import { AlertCircle, ArrowRight, CalendarClock, ChevronRight, CircleCheck, Inbox, PhoneCall, RotateCcw, Search } from "lucide-react";
 import { useMemo } from "react";
+import FilterSelect from "./FilterSelect";
 import ContactSearchInput from "./ContactSearchInput";
 import ActiveFilters from "./ActiveFilters";
 import { COLUMN_LABEL_CS } from "./allowedMoves";
@@ -134,17 +135,17 @@ export default function TodayView({ contacts, now, filters, selectedId, onFilter
         </label>
         <label className="min-w-0">
           <span className="dc-text-muted mb-1.5 block text-xs font-semibold">Zdroj</span>
-          <select value={filters.source} data-selected={filters.source !== "all"} onChange={(event) => onFiltersChange({ ...filters, source: event.target.value as QueueFilters["source"] })} className="field h-11 w-full px-3 text-sm">
+          <FilterSelect aria-label="Zdroj" value={filters.source} data-selected={filters.source !== "all"} onChange={(event) => onFiltersChange({ ...filters, source: event.target.value as QueueFilters["source"] })} className="field h-11 w-full px-3 text-sm">
             <option value="all">Všechny zdroje</option>
             {Object.entries(SOURCE_LABEL).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
-          </select>
+          </FilterSelect>
         </label>
         <label className="min-w-0">
           <span className="dc-text-muted mb-1.5 block text-xs font-semibold">Procesní stav</span>
-          <select value={filters.status} data-selected={filters.status !== "all"} onChange={(event) => onFiltersChange({ ...filters, status: event.target.value as QueueFilters["status"] })} className="field h-11 w-full px-3 text-sm">
+          <FilterSelect aria-label="Procesní stav" value={filters.status} data-selected={filters.status !== "all"} onChange={(event) => onFiltersChange({ ...filters, status: event.target.value as QueueFilters["status"] })} className="field h-11 w-full px-3 text-sm">
             <option value="all">Všechny stavy</option>
             {(["to_call", "call_later", "meeting"] as ColumnId[]).map((value) => <option key={value} value={value}>{COLUMN_LABEL_CS[value]}</option>)}
-          </select>
+          </FilterSelect>
         </label>
       </div>
 
