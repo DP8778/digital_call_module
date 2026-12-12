@@ -372,14 +372,7 @@
   .filter-controls { padding: 1rem; background: var(--dc-filter-band); border-radius: var(--dc-radius-xl); }
   .queue-control-panel, .carbon-surface {
     color: #ffffff;
-    background: linear-gradient(180deg, var(--dc-panel-top), var(--dc-panel-bottom));
-    border: 1px solid rgba(255, 255, 255, 0.12);
-    box-shadow: 0 1px 0 rgba(255, 255, 255, 0.18) inset, 0 2px 4px rgba(0, 0, 0, 0.14), 0 14px 28px rgba(0, 0, 0, 0.12);
-  }
-  .queue-control-panel {
-    border-radius: 19px;
-    /* Fixed-size grain keeps the horizontal brushing fine on wide and narrow panels.
-       Background layers leave text, icons, controls and their focus rings untouched. */
+    /* Reuse the same brushed graphite material on every dark dashboard panel. */
     background-color: var(--dc-panel-bottom);
     background-image:
       url("/textures/brushed-graphite.svg"),
@@ -388,7 +381,10 @@
     background-size: 960px 256px, 100% 100%, 100% 100%;
     background-repeat: repeat, no-repeat, no-repeat;
     background-blend-mode: soft-light, normal, normal;
+    border: 1px solid rgba(255, 255, 255, 0.12);
+    box-shadow: 0 1px 0 rgba(255, 255, 255, 0.18) inset, 0 2px 4px rgba(0, 0, 0, 0.14), 0 14px 28px rgba(0, 0, 0, 0.12);
   }
+  .queue-control-panel { border-radius: 19px; }
   .carbon-muted { color: var(--dc-panel-muted); }
   .carbon-count { background: rgba(0, 0, 0, 0.28); border: 1px solid rgba(255, 255, 255, 0.18); box-shadow: 0 1px 2px rgba(0, 0, 0, 0.22) inset; }
   .carbon-link { color: var(--dc-accent); }
