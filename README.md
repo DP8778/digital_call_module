@@ -110,3 +110,5 @@ Pracovní UI výběr má samostatný verzovaný klíč `obvolavani-portfolio-ui-
 - Proces na užších displejích používá svislé rozložení místo povinného horizontálního posouvání.
 
 Ověření: unit testy doménových přechodů, pořadí fronty a ochrany proti duplicitnímu zápisu; lint, TypeScript a produkční sestavení. Tato iterace zatím nemá dokončené vizuální ani uživatelské testování s makléři.
+
+Filtry Lokalita, Nemovitost a Zdroj v Nových kontaktech používají společný vícenásobný výběr s hledáním. Změny se aplikují až tlačítkem Uložit; zavření nabídky rozpracované volby zahodí. Vymazat připraví prázdný výběr, který se také musí uložit. Volby uvnitř filtru se spojují jako OR, jednotlivé filtry jako AND. Uložené volby mají samostatné odebíratelné štítky a obnovují se ze sessionStorage včetně starších jednopoložkových nastavení.

@@ -39,3 +39,8 @@ it("ponechá všechna vybraná města v nabídce i bez zbývajícího kontaktu",
   const cities = availableValues([], "city", ["Brno", "Plzeň"]);
   expect(cities).toEqual(["Brno", "Plzeň"]);
 });
+
+it("ponechá všechny uložené typy a zdroje, i když poslední kontakt opustil zásobník", () => {
+  expect(availableValues([], "subtype", ["Rodinný dům", "Byt 3+kk"])).toEqual(["Byt 3+kk", "Rodinný dům"]);
+  expect(availableValues([], "source", ["tipar", "fb"])).toEqual(["fb", "tipar"]);
+});

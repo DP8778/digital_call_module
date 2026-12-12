@@ -16,8 +16,8 @@ export type NewContactFilters = {
   query: string;
   city: string | string[];
   type: "all" | "prodej" | "pronajem";
-  subtype: string;
-  source: "all" | ContactSource;
+  subtype: string | string[];
+  source: "all" | ContactSource | ContactSource[];
   sort: "newest" | "oldest";
 };
 
@@ -34,6 +34,20 @@ export type CallingUiState = {
 
 const SOURCES: ContactSource[] = ["inzerce", "tipar", "fb", "callcentrum"];
 const FILTERABLE_STATUSES: ColumnId[] = ["backlog", "to_call", "call_later", "meeting"];
+
+function isTextSelection(value: unknown): value is string | string[] {
+  const validText = (item: unknown) => typeof item === "string" && item.length > 0 && item.length <= 100;
+  return Array.isArray(value)
+    ? value.length <= 100 && value.every(validText)
+    : validText(value);
+}
+
+function isSourceSelection(value: unknown): value is NewContactFilters["source"] {
+  const validSource = (item: unknown) => SOURCES.includes(item as ContactSource);
+  return Array.isArray(value)
+    ? value.length <= SOURCES.length && value.every(validSource)
+    : value === "all" || validSource(value);
+}
 
 export function createDefaultCallingUiState(): CallingUiState {
   return {
@@ -63,10 +77,10 @@ export function restoreCallingUiState(serialized: string | null): CallingUiState
     const savedNew = parsed.newFilters as Partial<NewContactFilters> | undefined;
     const newFilters: NewContactFilters = savedNew &&
       typeof savedNew.query === "string" && savedNew.query.length <= 200 &&
-      ((typeof savedNew.city === "string" && savedNew.city.length <= 100) || (Array.isArray(savedNew.city) && savedNew.city.length <= 100 && savedNew.city.every(city => typeof city === "string" && city.length > 0 && city.length <= 100))) &&
-      typeof savedNew.subtype === "string" && savedNew.subtype.length <= 100 &&
+      isTextSelection(savedNew.city) &&
+      isTextSelection(savedNew.subtype) &&
       (savedNew.type === "all" || savedNew.type === "prodej" || savedNew.type === "pronajem") &&
-      (savedNew.source === "all" || SOURCES.includes(savedNew.source as ContactSource)) &&
+      isSourceSelection(savedNew.source) &&
       (savedNew.sort === "newest" || savedNew.sort === "oldest")
       ? savedNew as NewContactFilters : { ...DEFAULT_NEW_CONTACT_FILTERS };
     return {

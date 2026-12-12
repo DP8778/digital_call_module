@@ -62,3 +62,42 @@ describe("výběr více lokalit", () => {
     expect(filterNewContacts(contacts, { ...DEFAULT_NEW_CONTACT_FILTERS, city: ["Brno"] })).toEqual(filterNewContacts(contacts, { ...DEFAULT_NEW_CONTACT_FILTERS, city: "Brno" }));
   });
 });
+
+describe("více typů nemovitostí a zdrojů", () => {
+  const base = createDemoState(NOW).contacts[0];
+  const contacts = [
+    { ...base, id: "brno-house", status: "backlog" as const, city: "Brno", subtype: "Rodinný dům", source: "inzerce" as const },
+    { ...base, id: "brno-flat", status: "backlog" as const, city: "Brno", subtype: "Byt 3+kk", source: "tipar" as const },
+    { ...base, id: "plzen-flat", status: "backlog" as const, city: "Plzeň", subtype: "Byt 3+kk", source: "fb" as const },
+    { ...base, id: "plzen-land", status: "backlog" as const, city: "Plzeň", subtype: "Pozemek", source: "callcentrum" as const },
+  ];
+
+  it("vrátí oba zvolené typy nemovitostí, nikoliv další typy", () => {
+    const result = filterNewContacts(contacts, { ...DEFAULT_NEW_CONTACT_FILTERS, subtype: ["Rodinný dům", "Byt 3+kk"] });
+    expect(result.map(contact => contact.id).sort()).toEqual(["brno-flat", "brno-house", "plzen-flat"]);
+  });
+
+  it("vrátí kontakty z obou zvolených zdrojů", () => {
+    const result = filterNewContacts(contacts, { ...DEFAULT_NEW_CONTACT_FILTERS, source: ["tipar", "fb"] });
+    expect(result.map(contact => contact.id).sort()).toEqual(["brno-flat", "plzen-flat"]);
+  });
+
+  it("kombinuje více lokalit, typů a zdrojů, hledání výběr dál zužuje", () => {
+    const filters = { ...DEFAULT_NEW_CONTACT_FILTERS, city: ["Brno", "Plzeň"], subtype: ["Rodinný dům", "Byt 3+kk"], source: ["tipar", "callcentrum"] as const };
+    const result = filterNewContacts(contacts, { ...filters, source: [...filters.source] });
+    expect(result.map(contact => contact.id)).toEqual(["brno-flat"]);
+    expect(filterNewContacts(contacts, { ...filters, source: [...filters.source], query: "Plzeň" })).toEqual([]);
+  });
+
+  it("jedna starší hodnota odpovídá jednopoložkovému seznamu", () => {
+    const legacy = { ...DEFAULT_NEW_CONTACT_FILTERS, subtype: "Byt 3+kk", source: "tipar" as const };
+    expect(filterNewContacts(contacts, legacy)).toEqual(filterNewContacts(contacts, { ...legacy, subtype: ["Byt 3+kk"], source: ["tipar"] }));
+  });
+
+  it("vymazání výběrů vrací všechny nabídky a nemění vstupní data", () => {
+    const before = JSON.stringify(contacts);
+    const empty = { ...DEFAULT_NEW_CONTACT_FILTERS, subtype: [], source: [] };
+    expect(filterNewContacts(contacts, empty)).toEqual(filterNewContacts(contacts, DEFAULT_NEW_CONTACT_FILTERS));
+    expect(JSON.stringify(contacts)).toBe(before);
+  });
+});

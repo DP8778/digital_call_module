@@ -71,3 +71,29 @@ describe("obnova vícenásobného výběru měst", () => {
     expect(restoreCallingUiState(JSON.stringify({ ...base, newFilters: { ...base.newFilters, city: ["Brno", 42] } })).newFilters.city).toBe("all");
   });
 });
+
+describe("obnova výběrů nemovitostí a zdrojů", () => {
+  const base = { schemaVersion: 1, view: "new", filters: { query: "", source: "all", status: "all" }, newFilters: { query: "", city: ["Brno", "Plzeň"], type: "all", subtype: ["Byt 3+kk", "Rodinný dům"], source: ["inzerce", "tipar"], sort: "newest" } };
+
+  it("po obnovení zachová všechny uložené volby", () => {
+    expect(restoreCallingUiState(JSON.stringify(base)).newFilters).toEqual(base.newFilters);
+  });
+
+  it("prázdné seznamy zachová jako výběr bez omezení", () => {
+    const state = { ...base, newFilters: { ...base.newFilters, subtype: [], source: [] } };
+    expect(restoreCallingUiState(JSON.stringify(state)).newFilters).toEqual(state.newFilters);
+  });
+
+  it.each([
+    { subtype: ["Byt 3+kk", 42] },
+    { source: ["inzerce", "neznámý"] },
+    { source: ["all", "tipar"] },
+    { source: { value: "tipar" } },
+  ])("poškozený výběr nahradí bezpečným výchozím nastavením: %j", invalid => {
+    const state = { ...base, newFilters: { ...base.newFilters, ...invalid } };
+    const restored = restoreCallingUiState(JSON.stringify(state));
+    expect(restored.newFilters.subtype).toBe("all");
+    expect(restored.newFilters.source).toBe("all");
+    expect(restored.view).toBe("new");
+  });
+});
