@@ -45,3 +45,20 @@ describe("nové kontakty", () => {
     expect(applyBoardOperation(result.state, { kind: "move", contactId: id, target: "to_call" }, NOW + 2_000)).toMatchObject({ accepted: false, reason: "stale" });
   });
 });
+
+describe("výběr více lokalit", () => {
+  it("kombinuje města jako OR a ostatní filtry jako AND", () => {
+    const contacts = createDemoState(NOW).contacts;
+    const cities = ["Brno", "Plzeň"];
+    const matches = filterNewContacts(contacts, { ...DEFAULT_NEW_CONTACT_FILTERS, city: cities });
+    const expected = getNewContacts(contacts).filter(contact => cities.includes(contact.city));
+    expect(matches.map(c => c.id).sort()).toEqual(expected.map(c => c.id).sort());
+    expect(new Set(matches.map(c => c.city)).size).toBe(2);
+    expect(filterNewContacts(contacts, { ...DEFAULT_NEW_CONTACT_FILTERS, city: cities, query: "Rodinný dům" }).every(c => c.subtype === "Rodinný dům")).toBe(true);
+  });
+  it("prázdný výběr znamená všechny lokality; starý jeden výběr funguje dál", () => {
+    const contacts = createDemoState(NOW).contacts;
+    expect(filterNewContacts(contacts, { ...DEFAULT_NEW_CONTACT_FILTERS, city: [] })).toEqual(filterNewContacts(contacts, DEFAULT_NEW_CONTACT_FILTERS));
+    expect(filterNewContacts(contacts, { ...DEFAULT_NEW_CONTACT_FILTERS, city: ["Brno"] })).toEqual(filterNewContacts(contacts, { ...DEFAULT_NEW_CONTACT_FILTERS, city: "Brno" }));
+  });
+});

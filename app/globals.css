@@ -612,3 +612,26 @@
   .dc-select-option[data-highlighted] { outline: 2px solid Highlight; outline-offset: -2px; }
   .dc-select-check { color: HighlightText; background: Highlight; }
 }
+
+.dc-location-popup {
+  width: min(340px, calc(100vw - 24px));
+  max-height: var(--available-height);
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  border: 1px solid var(--dc-border-strong);
+  border-radius: 16px;
+  color: var(--dc-text);
+  background: var(--dc-surface);
+  box-shadow: 0 16px 40px #00000020, 0 2px 6px #0000000a;
+  outline: none;
+}
+.dc-location-header { padding: 12px 14px; border-bottom: 1px solid var(--dc-border); flex: none; }
+.dc-location-list { overflow-y: auto; overscroll-behavior: contain; min-height: 0; max-height: 280px; padding: 5px; }
+.dc-location-option { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 12px; min-height: 46px; border-radius: 9px; font-size: 14px; cursor: pointer; }
+.dc-location-option:hover, .dc-location-option:focus-within { background: var(--dc-hover); }
+.dc-location-option[data-checked="true"] { font-weight: 600; }
+.dc-location-checkbox { width: 18px; height: 18px; flex: none; accent-color: var(--dc-accent); cursor: pointer; }
+.dc-location-checkbox:focus-visible { outline: 2px solid var(--dc-focus); outline-offset: 3px; }
+.dc-location-footer { flex: none; padding: 12px 14px 14px; border-top: 1px solid var(--dc-border); }
+@media (forced-colors: active) { .dc-location-popup { border: 1px solid CanvasText; box-shadow: none; } }

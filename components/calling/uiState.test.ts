@@ -61,3 +61,13 @@ describe("obnova UI výběru", () => {
     expect(restored.filters).toEqual({ query: "", source: "all", status: "all" });
   });
 });
+
+describe("obnova vícenásobného výběru měst", () => {
+  const base = { schemaVersion: 1, view: "new", filters: { query: "", source: "all", status: "all" }, newFilters: { query: "", city: ["Brno", "Plzeň"], type: "all", subtype: "all", source: "all", sort: "newest" } };
+  it("zachová uložená města po obnovení stránky", () => {
+    expect(restoreCallingUiState(JSON.stringify(base)).newFilters.city).toEqual(["Brno", "Plzeň"]);
+  });
+  it("odmítne poškozený seznam a obnoví výchozí filtry", () => {
+    expect(restoreCallingUiState(JSON.stringify({ ...base, newFilters: { ...base.newFilters, city: ["Brno", 42] } })).newFilters.city).toBe("all");
+  });
+});

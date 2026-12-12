@@ -34,3 +34,8 @@ describe("návaznost nových kontaktů", () => {
     expect(accepted.state.contacts.find((contact) => contact.id === "demo-13")?.status).toBe("to_call");
   });
 });
+
+it("ponechá všechna vybraná města v nabídce i bez zbývajícího kontaktu", () => {
+  const cities = availableValues([], "city", ["Brno", "Plzeň"]);
+  expect(cities).toEqual(["Brno", "Plzeň"]);
+});
