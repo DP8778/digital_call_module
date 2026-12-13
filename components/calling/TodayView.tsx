@@ -72,7 +72,7 @@ function QueueContactRow({ contact, now, selected, onOpen }: { contact: Contact;
       <span className="queue-timeline-end">
         <span className="queue-timeline-activity">{presentation.activity}</span>
         <StatusPill status={contact.status} />
-        <span className="queue-timeline-open">Otevřít detail <ArrowRight className="size-4 transition-transform group-hover:translate-x-0.5" aria-hidden="true" /></span>
+        <span className="queue-timeline-open">Otevřít detail <span className="queue-timeline-open-icon" aria-hidden="true"><ArrowRight className="size-4 transition-transform group-hover:translate-x-0.5" /></span></span>
       </span>
     </button>
   );
