@@ -61,14 +61,14 @@ function QueueContactRow({ contact, now, selected, onOpen }: { contact: Contact;
             <strong>{formatPragueTimePrecise(presentation.dueAt)}</strong>
           </time>
         ) : <span className="queue-timeline-date queue-timeline-date-empty">{presentation.kind === "ready" ? "Nyní" : "Bez termínu"}</span>}
-        {presentation.badge ? <span className={`queue-urgency-label ${urgencyInk}`}>{presentation.kind === "overdue" ? <AlertCircle className="size-3.5 shrink-0" aria-hidden="true" /> : presentation.kind === "ready" ? <PhoneCall className="size-3.5 shrink-0" aria-hidden="true" /> : presentation.kind === "missing" ? <CalendarClock className="size-3.5 shrink-0" aria-hidden="true" /> : null}{presentation.badge}</span> : null}
+        {presentation.badge ? <span className={`queue-urgency-label ${urgencyInk}`}>{presentation.kind === "overdue" ? <AlertCircle className="size-3.5 shrink-0" aria-hidden="true" /> : presentation.kind === "missing" ? <CalendarClock className="size-3.5 shrink-0" aria-hidden="true" /> : null}{presentation.badge}</span> : null}
       </span>
       <span className="queue-timeline-identity">
         <strong className="dc-text-primary dc-wrap-anywhere queue-timeline-name">{contact.name}</strong>
         <span className="dc-text-muted dc-wrap-anywhere queue-timeline-property">{contact.subtype} · {contact.city}</span>
         <span className="dc-text-faint queue-timeline-source">{SOURCE_LABEL[contact.source]} · {formatAttemptCount(getAttemptCount(contact))}</span>
       </span>
-      {note ? <span className="queue-timeline-note"><span className="queue-timeline-note-label"><MessageSquareText className="size-3.5 shrink-0" aria-hidden="true" />Poznámka makléře</span><span className="queue-timeline-note-copy">{note}</span></span> : null}
+      {note ? <span className="queue-timeline-note"><span className="queue-timeline-note-label"><MessageSquareText className="size-3.5 shrink-0" aria-hidden="true" />Poznámka</span><span className="queue-timeline-note-copy">{note}</span></span> : null}
       <span className="queue-timeline-end">
         <span className="queue-timeline-activity">{presentation.activity}</span>
         <StatusPill status={contact.status} />
@@ -170,7 +170,7 @@ export default function TodayView({ contacts, now, filters, selectedId, onFilter
       ) : (
         <div className="space-y-7">
           {groups.filter((group) => group.contacts.length > 0).map((group) => (
-            <section key={group.id} aria-labelledby={`group-${group.id}`}>
+            <section key={group.id} className="queue-group" data-group={group.id} aria-labelledby={`group-${group.id}`}>
               <div className="queue-group-heading" data-group={group.id}>
                 {group.id === "missed" ? <AlertCircle className="urgency-overdue-ink size-4 shrink-0" aria-hidden="true" /> : group.id === "ready" ? <PhoneCall className="size-4 shrink-0" aria-hidden="true" /> : group.id === "unscheduled" ? <Inbox className="size-4 shrink-0" aria-hidden="true" /> : <CalendarClock className="size-4 shrink-0" aria-hidden="true" />}
                 <h2 id={`group-${group.id}`} className="dc-text-primary font-semibold">{group.title}</h2>
