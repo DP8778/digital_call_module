@@ -1,6 +1,6 @@
 "use client";
 
-import { AlertCircle, ArrowRight, CalendarClock, CircleCheck, Inbox, PhoneCall, RotateCcw, Search } from "lucide-react";
+import { AlertCircle, ArrowRight, CalendarClock, CircleCheck, Inbox, MessageSquareText, PhoneCall, RotateCcw, Search } from "lucide-react";
 import { useMemo } from "react";
 import FilterSelect from "./FilterSelect";
 import ContactSearchInput from "./ContactSearchInput";
@@ -17,7 +17,7 @@ import {
   orderWorkQueue,
   type QueueGroupId,
 } from "./queueLogic";
-import { getQueuePresentation } from "./queuePresentation";
+import { getLatestBrokerNote, getQueuePresentation } from "./queuePresentation";
 import { getAttemptCount } from "./stateLogic";
 import StatusPill from "./StatusPill";
 import { formatPragueDate, formatPragueTimePrecise } from "./time";
@@ -45,7 +45,7 @@ type Props = {
 
 function QueueContactRow({ contact, now, selected, onOpen }: { contact: Contact; now: number; selected: boolean; onOpen: () => void }) {
   const presentation = getQueuePresentation(contact, now);
-  const note = [...contact.history].sort((a,b) => b.at-a.at).find(entry => entry.note && ["call_attempt", "note", "activity_completed"].includes(entry.type))?.note;
+  const note = getLatestBrokerNote(contact);
   const urgencyInk = presentation.kind === "overdue"
     ? "urgency-overdue-ink"
     : presentation.kind === "ready" || presentation.kind === "missing"
@@ -53,7 +53,7 @@ function QueueContactRow({ contact, now, selected, onOpen }: { contact: Contact;
       : "dc-text-muted";
 
   return (
-    <button id={`queue-contact-${contact.id}`} type="button" data-selected={selected} data-urgency={presentation.kind} onClick={onOpen} className="queue-timeline-row focus-ring group">
+    <button id={`queue-contact-${contact.id}`} type="button" data-selected={selected} data-has-note={Boolean(note)} data-urgency={presentation.kind} onClick={onOpen} className="queue-timeline-row focus-ring group">
       <span className="queue-timeline-when">
         {presentation.dueAt !== null ? (
           <time dateTime={new Date(presentation.dueAt).toISOString()} className="queue-timeline-date">
@@ -68,7 +68,7 @@ function QueueContactRow({ contact, now, selected, onOpen }: { contact: Contact;
         <span className="dc-text-muted dc-wrap-anywhere queue-timeline-property">{contact.subtype} · {contact.city}</span>
         <span className="dc-text-faint queue-timeline-source">{SOURCE_LABEL[contact.source]} · {formatAttemptCount(getAttemptCount(contact))}</span>
       </span>
-      <span className="queue-timeline-context" data-note={Boolean(note)}>{note ?? presentation.reason}</span>
+      {note ? <span className="queue-timeline-note"><span className="queue-timeline-note-label"><MessageSquareText className="size-3.5 shrink-0" aria-hidden="true" />Poznámka makléře</span><span className="queue-timeline-note-copy">{note}</span></span> : null}
       <span className="queue-timeline-end">
         <span className="queue-timeline-activity">{presentation.activity}</span>
         <StatusPill status={contact.status} />
@@ -171,11 +171,11 @@ export default function TodayView({ contacts, now, filters, selectedId, onFilter
         <div className="space-y-7">
           {groups.filter((group) => group.contacts.length > 0).map((group) => (
             <section key={group.id} aria-labelledby={`group-${group.id}`}>
-              <div className="mb-2 flex flex-wrap items-baseline gap-x-2 gap-y-1">
-                {group.id === "missed" ? <AlertCircle className="urgency-overdue-ink size-4 self-center" aria-hidden="true" /> : <CalendarClock className="dc-text-muted size-4 self-center" aria-hidden="true" />}
+              <div className="queue-group-heading" data-group={group.id}>
+                {group.id === "missed" ? <AlertCircle className="urgency-overdue-ink size-4 shrink-0" aria-hidden="true" /> : group.id === "ready" ? <PhoneCall className="size-4 shrink-0" aria-hidden="true" /> : group.id === "unscheduled" ? <Inbox className="size-4 shrink-0" aria-hidden="true" /> : <CalendarClock className="size-4 shrink-0" aria-hidden="true" />}
                 <h2 id={`group-${group.id}`} className="dc-text-primary font-semibold">{group.title}</h2>
-                <span className={`${group.id === "missed" ? "urgency-overdue-ink" : "dc-text-muted"} text-sm font-bold`}>{group.contacts.length}</span>
-                <span className="dc-text-faint text-sm">· {group.description}</span>
+                <span className="queue-group-count">{group.contacts.length}</span>
+                <span className="queue-group-description">· {group.description}</span>
               </div>
               <div className="queue-list">
                 {group.contacts.map((contact) => (

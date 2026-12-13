@@ -1,6 +1,6 @@
 import { ACTIVITY_LABEL } from "./labels";
 import { getQueueGroup } from "./queueLogic";
-import type { Contact } from "./types";
+import type { Contact, TimelineEntry } from "./types";
 
 export type QueuePresentationKind = "overdue" | "ready" | "today" | "later" | "missing" | "closed" | "new";
 
@@ -11,6 +11,20 @@ export type QueuePresentation = {
   dueAt: number | null;
   reason: string;
 };
+
+function isBrokerNote(entry: TimelineEntry): boolean {
+  if (!entry.note?.trim()) return false;
+  if (entry.type === "note" || entry.type === "call_attempt") return true;
+  if (entry.type === "activity_completed" || entry.type === "activity_cancelled") {
+    return entry.label.startsWith("Schůzka");
+  }
+  return entry.type === "status_change" && entry.label === "Jednání znovu otevřeno";
+}
+
+export function getLatestBrokerNote(contact: Contact): string | null {
+  const entry = contact.history.filter(isBrokerNote).sort((a, b) => b.at - a.at)[0];
+  return entry?.note?.trim() ?? null;
+}
 
 export function getQueuePresentation(contact: Contact, now: number): QueuePresentation {
   if (contact.status === "listed" || contact.status === "disqualified") {

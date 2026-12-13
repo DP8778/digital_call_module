@@ -76,6 +76,10 @@
   --dc-urgency-ready-text: #8d570b;
   --dc-urgency-ready-bg: #fff4de;
   --dc-urgency-ready-border: #e5c58d;
+  --dc-group-ready-bg: #f4f8d9;
+  --dc-group-ready-border: #e4edbb;
+  --dc-group-today-bg: #eaf0f6;
+  --dc-group-today-border: #dce5ef;
   --dc-success: #226247;
   --dc-success-bg: #eef8f1;
   --dc-success-border: #a5cdb4;
@@ -173,6 +177,10 @@
   --dc-urgency-ready-text: #e7bc70;
   --dc-urgency-ready-bg: #302719;
   --dc-urgency-ready-border: #78603a;
+  --dc-group-ready-bg: #2b3021;
+  --dc-group-ready-border: #4a5632;
+  --dc-group-today-bg: #27313a;
+  --dc-group-today-border: #435361;
   --dc-success: #a5e1ba;
   --dc-success-bg: #203329;
   --dc-success-border: #557b63;
@@ -400,6 +408,13 @@
   .queue-panel-breakdown { min-width: 0; }
   .queue-panel-action { min-height: 48px; }
   .queue-panel-action:focus-visible { outline-color: #ffffff; }
+  .queue-group-heading { display: flex; flex-wrap: wrap; align-items: center; gap: 0.4rem 0.6rem; min-height: 2rem; margin-bottom: 0.5rem; color: var(--dc-text-muted); }
+  .queue-group-heading[data-group="ready"], .queue-group-heading[data-group="today"] { min-height: 2.75rem; padding: 0.5rem 0.75rem; border: 1px solid; border-radius: var(--dc-radius); }
+  .queue-group-heading[data-group="ready"] { background: var(--dc-group-ready-bg); border-color: var(--dc-group-ready-border); }
+  .queue-group-heading[data-group="today"] { background: var(--dc-group-today-bg); border-color: var(--dc-group-today-border); }
+  .queue-group-count { display: inline-flex; align-items: center; justify-content: center; min-width: 1.5rem; min-height: 1.5rem; padding: 0.1rem 0.35rem; border: 1px solid var(--dc-border); border-radius: 999px; background: var(--dc-surface); color: var(--dc-text); font-size: 0.75rem; font-weight: 700; line-height: 1; }
+  .queue-group-heading[data-group="missed"] .queue-group-count { color: var(--dc-urgency-overdue-text); }
+  .queue-group-description { color: var(--dc-text-muted); font-size: 0.8125rem; line-height: 1.25; }
   .queue-list { display: grid; gap: 0.625rem; }
   .queue-timeline-row {
     display: grid;
@@ -420,6 +435,7 @@
   .queue-timeline-row:hover { border-color: var(--dc-border-strong); background: var(--dc-hover); box-shadow: 0 1px 0 var(--dc-glass-highlight) inset, 0 5px 12px rgba(0, 0, 0, 0.09); }
   .queue-timeline-row[data-selected="true"], .queue-timeline-row[data-selected="true"]:hover { border-color: var(--dc-selection-edge); background: var(--dc-selected); box-shadow: 0 0 0 1px var(--dc-selection-edge); }
   .queue-timeline-row > span { min-width: 0; }
+  .queue-timeline-row[data-has-note="false"] .queue-timeline-identity { grid-column: span 2; }
   .queue-timeline-when { position: relative; display: flex; flex-direction: column; justify-content: center; gap: 0.35rem; min-height: 3.75rem; padding-left: 1rem; border-left: 2px solid var(--dc-border-strong); }
   .queue-timeline-when::before { content: ""; position: absolute; top: 0.35rem; left: -5px; width: 8px; height: 8px; border-radius: 50%; background: var(--dc-border-strong); }
   .queue-timeline-row[data-urgency="overdue"] .queue-timeline-when { border-color: var(--dc-urgency-overdue-text); }
@@ -432,21 +448,24 @@
   .queue-timeline-name { font-size: 1rem; line-height: 1.25; }
   .queue-timeline-property { font-size: 0.875rem; line-height: 1.3; }
   .queue-timeline-source { margin-top: 0.2rem; font-size: 0.75rem; line-height: 1.2; }
-  .queue-timeline-context { display: -webkit-box; overflow: hidden; -webkit-box-orient: vertical; -webkit-line-clamp: 2; padding: 0.65rem 0.75rem; border-left: 2px solid var(--dc-border-strong); border-radius: 0 0.4rem 0.4rem 0; background: var(--dc-surface-subtle); color: var(--dc-text-muted); font-size: 0.8125rem; line-height: 1.4; overflow-wrap: anywhere; }
-  .queue-timeline-context[data-note="false"] { padding-left: 0; border: 0; background: transparent; }
+  .queue-timeline-note { position: relative; display: block; min-width: 0; max-width: 100%; padding: 0.5rem 0.75rem 0.55rem; border: 1px solid var(--dc-border-strong); border-radius: 0.6rem; background: var(--dc-surface-elevated); box-shadow: 0 2px 6px rgba(0, 0, 0, 0.045); overflow-wrap: anywhere; }
+  .queue-timeline-note::before { content: ""; position: absolute; top: calc(50% - 6px); left: -7px; width: 12px; height: 12px; border-left: 1px solid var(--dc-border-strong); border-bottom: 1px solid var(--dc-border-strong); background: var(--dc-surface-elevated); transform: rotate(45deg); }
+  .queue-timeline-note-label { display: flex; align-items: center; gap: 0.35rem; color: var(--dc-text-muted); font-size: 0.6875rem; font-weight: 700; letter-spacing: 0.04em; line-height: 1.2; text-transform: uppercase; }
+  .queue-timeline-note-copy { display: -webkit-box; overflow: hidden; -webkit-box-orient: vertical; -webkit-line-clamp: 2; margin-top: 0.25rem; color: var(--dc-text); font-size: 0.8125rem; line-height: 1.35; }
   .queue-timeline-end { display: flex; flex-direction: column; align-items: flex-start; gap: 0.3rem; }
   .queue-timeline-activity { font-size: 0.875rem; font-weight: 700; line-height: 1.2; }
   .queue-timeline-open { display: inline-flex; align-items: center; justify-content: space-between; gap: 0.5rem; min-height: 2.25rem; margin-top: 0.2rem; padding: 0.35rem 0.6rem; border: 1px solid var(--dc-border-strong); border-radius: 0.55rem; box-shadow: inset 0 -2px var(--dc-accent); font-size: 0.75rem; font-weight: 700; white-space: nowrap; }
   @media (max-width: 1050px) {
     .queue-timeline-row { grid-template-columns: minmax(130px, .7fr) minmax(180px, 1fr) minmax(155px, .8fr); }
-    .queue-timeline-context { grid-column: 2 / 4; grid-row: 2; }
+    .queue-timeline-row[data-has-note="false"] .queue-timeline-identity { grid-column: 2; }
+    .queue-timeline-note { grid-column: 2 / 4; grid-row: 2; }
     .queue-timeline-end { grid-column: 3; grid-row: 1; }
   }
   @media (max-width: 650px) {
     .queue-timeline-row { grid-template-columns: minmax(0, 1fr); gap: 0.7rem; }
     .queue-timeline-when { flex-direction: row; align-items: center; justify-content: flex-start; min-height: 2rem; gap: 0.75rem; }
     .queue-timeline-date { flex-direction: row; align-items: baseline; gap: 0.5rem; }
-    .queue-timeline-context, .queue-timeline-end { grid-column: 1; grid-row: auto; }
+    .queue-timeline-row[data-has-note="false"] .queue-timeline-identity, .queue-timeline-note, .queue-timeline-end { grid-column: 1; grid-row: auto; }
     .queue-timeline-end { flex-direction: row; flex-wrap: wrap; align-items: center; gap: 0.5rem; }
     .queue-timeline-open { margin-top: 0; margin-left: auto; }
   }
@@ -578,7 +597,7 @@
 }
 
 @media (forced-colors: active) {
-  .app-header, .content-surface, .queue-control-panel, .carbon-surface, .queue-timeline-row, .process-column, .process-closed, .process-contact, .process-compact-drop, .new-contact-row, .elevated-surface, .choice-card, .field, .modal-panel, .modal-content, .button-work, .button-primary, .button-secondary, .button-danger { border: 1px solid CanvasText; box-shadow: none; }
+  .app-header, .content-surface, .queue-control-panel, .carbon-surface, .queue-group-heading, .queue-timeline-row, .queue-timeline-note, .process-column, .process-closed, .process-contact, .process-compact-drop, .new-contact-row, .elevated-surface, .choice-card, .field, .modal-panel, .modal-content, .button-work, .button-primary, .button-secondary, .button-danger { border: 1px solid CanvasText; box-shadow: none; }
   .queue-control-panel, .carbon-surface { color: CanvasText; background: Canvas; }
   .carbon-muted, .carbon-link, .process-column-header h2, .carbon-count { color: CanvasText; }
   .nav-link[data-active="true"] { border-color: Highlight; }
@@ -589,6 +608,7 @@
   .urgency-overdue-ink, .urgency-ready-ink { color: CanvasText; }
   .queue-timeline-when { border-left-color: CanvasText !important; }
   .queue-timeline-when::before { background: CanvasText !important; }
+  .queue-timeline-note::before { border-color: CanvasText; }
   .queue-timeline-open { border-color: CanvasText; box-shadow: none; }
   .process-drop-zone[data-drop-state="allowed"], .process-drop-zone[data-drop-state="focused-valid"] { outline-color: Highlight; }
   .process-drop-label { color: HighlightText; background: Highlight; border-color: Highlight; }

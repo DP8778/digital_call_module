@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { createDemoState } from "./mockContacts";
 import { filterQueueContacts, formatAttemptCount, formatCzechCount, getFirstAttentionContact, getQueueGroup, getQueueSummary, sortQueueContacts } from "./queueLogic";
-import { getQueuePresentation } from "./queuePresentation";
+import { getLatestBrokerNote, getQueuePresentation } from "./queuePresentation";
 import { parsePragueDateTime } from "./time";
 
 const NOW = parsePragueDateTime("2026-10-12T13:00")!;
@@ -87,6 +87,22 @@ describe("seskupení pracovní fronty", () => {
     expect(getQueuePresentation(withDueAt(laterAt), NOW)).toMatchObject({ kind: "later", badge: null, dueAt: laterAt });
     expect(getQueuePresentation({ ...base, status: "backlog", nextActivity: null }, NOW)).toMatchObject({ kind: "new", badge: null, activity: "Dosud nezahájeno", dueAt: null });
     expect(getQueuePresentation({ ...base, status: "listed", nextActivity: null }, NOW)).toMatchObject({ kind: "closed", badge: null, dueAt: null });
+  });
+
+  it("ukazuje v bublině jen skutečný zápis makléře, nikoli systémový termín", () => {
+    const contact = createDemoState(NOW).contacts.find((item) => item.name === "Tomáš Urban")!;
+    const automated = {
+      ...contact,
+      history: [{
+        id: "closed-activity", at: NOW, type: "activity_completed" as const,
+        label: "Předchozí aktivita uzavřena zaznamenaným výsledkem",
+        note: "Hovor · 12. 10. 2026 09:00",
+      }, ...contact.history],
+    };
+
+    expect(getLatestBrokerNote(automated)).toBe("Dopoledne má více času.");
+    expect(getLatestBrokerNote({ ...contact, history: [automated.history[0]] })).toBeNull();
+    expect(getLatestBrokerNote({ ...contact, history: [{ id: "manual", at: NOW, type: "note", label: "Poznámka uložena", note: "  Zavolat po obědě.  " }, ...automated.history] })).toBe("Zavolat po obědě.");
   });
 
   it("otevře první naléhavý kontakt podle pořadí viditelné fronty a aktivního filtru", () => {
