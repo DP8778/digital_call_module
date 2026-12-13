@@ -5,7 +5,7 @@
 
 @theme inline {
   --font-heading: var(--font-sans);
-  --font-sans: var(--font-sans);
+  --font-sans: var(--dc-font-family);
   --color-ring: var(--ring);
   --color-input: var(--input);
   --color-border: var(--border);
@@ -33,6 +33,7 @@
 }
 
 :root {
+  --dc-font-family: var(--font-geist-ui), Arial, sans-serif;
   color-scheme: light;
   --dc-background: #ffffff;
   --dc-surface: #ffffff;
@@ -133,6 +134,10 @@
   --input: var(--dc-border-strong);
   --ring: var(--dc-focus);
   --radius: var(--dc-radius);
+}
+
+html[data-typeface="poppins"] {
+  --dc-font-family: var(--font-poppins-ui), Arial, sans-serif;
 }
 
 .dark {
@@ -252,6 +257,11 @@
     background: var(--dc-brand-background);
     border-color: var(--dc-brand-background);
   }
+  .typeface-switch { align-items: center; gap: 2px; padding: 3px; border: 1px solid var(--dc-border); border-radius: 0.7rem; background: var(--dc-surface-subtle); }
+  .typeface-option { min-height: 32px; padding: 0.35rem 0.65rem; border: 1px solid transparent; border-radius: 0.5rem; color: var(--dc-text-muted); font-size: 0.75rem; font-weight: 600; }
+  .typeface-option:hover, .typeface-compact:hover { color: var(--dc-text); background: var(--dc-hover); }
+  .typeface-option[data-active="true"] { color: var(--dc-text); background: var(--dc-surface); border-color: var(--dc-border); box-shadow: 0 1px 3px rgba(0,0,0,.07), inset 0 -2px var(--dc-accent); }
+  .typeface-compact { display: inline-flex; align-items: center; gap: 0.35rem; min-height: 40px; padding: 0 0.5rem; border: 1px solid var(--dc-border); border-radius: 0.6rem; color: var(--dc-text); font-size: 0.75rem; font-weight: 600; }
   .nav-link {
     color: var(--dc-text-muted);
     position: relative;
@@ -273,6 +283,25 @@
     letter-spacing: 0.08em;
     text-transform: uppercase;
   }
+  html[data-typeface="poppins"] body { letter-spacing: -0.01em; }
+  html[data-typeface="poppins"] h1 { font-size: clamp(1.75rem, 2.4vw, 2rem); font-weight: 700; letter-spacing: -0.045em; line-height: 1.18; }
+  html[data-typeface="poppins"] h2, html[data-typeface="poppins"] h3 { font-weight: 600; letter-spacing: -0.025em; }
+  html[data-typeface="poppins"] .eyebrow { font-size: 0.6875rem; font-weight: 600; letter-spacing: 0.11em; }
+  html[data-typeface="poppins"] .brand-mark { font-weight: 700; letter-spacing: -0.065em; }
+  html[data-typeface="poppins"] .brand-name { font-weight: 700; letter-spacing: 0.07em; }
+  html[data-typeface="poppins"] .nav-link { font-weight: 500; }
+  html[data-typeface="poppins"] .nav-link[data-active="true"] { font-weight: 600; }
+  html[data-typeface="poppins"] .queue-panel-count { font-weight: 700; letter-spacing: -0.045em; }
+  html[data-typeface="poppins"] .queue-panel-caption { font-weight: 500; }
+  html[data-typeface="poppins"] .queue-group-heading h2 { font-size: 0.9375rem; font-weight: 600; }
+  html[data-typeface="poppins"] .queue-timeline-name { font-size: 1rem; font-weight: 600; letter-spacing: -0.025em; }
+  html[data-typeface="poppins"] .queue-timeline-date strong, html[data-typeface="poppins"] .queue-timeline-date-empty { font-weight: 600; letter-spacing: -0.025em; }
+  html[data-typeface="poppins"] .queue-timeline-note-label { font-weight: 500; }
+  html[data-typeface="poppins"] .queue-timeline-activity, html[data-typeface="poppins"] .queue-timeline-open { font-weight: 600; }
+  html[data-typeface="poppins"] .button-primary, html[data-typeface="poppins"] .button-secondary, html[data-typeface="poppins"] .button-work, html[data-typeface="poppins"] .button-quiet, html[data-typeface="poppins"] .button-danger { font-weight: 600; }
+  html[data-typeface="poppins"] .new-list-heading { font-weight: 600; letter-spacing: 0.02em; }
+  html[data-typeface="poppins"] .new-contact-row strong { font-weight: 600; letter-spacing: -0.02em; }
+  html[data-typeface="poppins"] .process-contact strong { font-weight: 600; }
   .focus-ring {
     @apply outline-none;
   }
@@ -630,6 +659,7 @@
 
 @media (max-width: 360px) {
   .brand-subtitle, .demo-badge { display: none; }
+  .typeface-compact span { display: none; }
 }
 
 ::selection { background: color-mix(in oklab, var(--dc-text) 24%, var(--dc-surface)); }
