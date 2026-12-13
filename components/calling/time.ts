@@ -90,6 +90,14 @@ export function formatPragueDateTimePrecise(timestamp: number): string {
   return formatter.format(timestamp).replace(",", " ·");
 }
 
+export function formatPragueDate(timestamp: number): string {
+  return displayDateFormatter.format(timestamp);
+}
+
+export function formatPragueTimePrecise(timestamp: number): string {
+  return timestamp % 60_000 === 0 ? formatPragueTime(timestamp) : formatPragueTimeWithSeconds(timestamp);
+}
+
 export function formatPragueTime(timestamp: number): string {
   return new Intl.DateTimeFormat("cs-CZ", {
     timeZone: PRAGUE_TIME_ZONE,
