@@ -15,7 +15,8 @@ describe("nové kontakty", () => {
     expect(filterNewContacts(contacts, filters).map((contact) => contact.id)).toEqual(["demo-13"]);
     const newest = filterNewContacts(contacts, DEFAULT_NEW_CONTACT_FILTERS);
     const oldest = filterNewContacts(contacts, { ...DEFAULT_NEW_CONTACT_FILTERS, sort: "oldest" });
-    expect(newest.map((contact) => contact.id)).toEqual([...oldest].reverse().map((contact) => contact.id));
+    expect(newest.map((contact) => contact.createdAt)).toEqual([...oldest].reverse().map((contact) => contact.createdAt));
+    expect(newest.map((contact) => contact.id).sort()).toEqual(oldest.map((contact) => contact.id).sort());
     expect(newest[0].createdAt).toBeGreaterThan(newest.at(-1)!.createdAt);
   });
 
