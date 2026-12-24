@@ -1,3 +1,4 @@
+import { applyWorkspaceInput, type WorkspaceInput } from "./workspaceLogic";
 import { COLUMN_LABEL_CS, isMoveAllowed } from "./allowedMoves";
 import { DEMO_SCHEMA_VERSION, DEMO_STORAGE_KEY } from "./demoConstants";
 import { ACTIVITY_LABEL } from "./labels";
@@ -14,13 +15,6 @@ import type {
 } from "./types";
 
 export { DEMO_SCHEMA_VERSION, DEMO_STORAGE_KEY };
-
-export const FOLLOW_UP_RULES_MS: Record<ContactSource, readonly [number, number]> = {
-  tipar: [60_000, 30_000],
-  fb: [60 * 60_000, 30 * 60_000],
-  callcentrum: [60 * 60_000, 30 * 60_000],
-  inzerce: [24 * 60 * 60_000, 12 * 60 * 60_000],
-};
 
 export const CALL_READY_GRACE_MS: Record<ContactSource, number> = {
   tipar: 20_000,
@@ -52,12 +46,6 @@ function replaceContact(state: DemoState, nextContact: Contact, now: number): De
 
 export function getAttemptCount(contact: Contact): number {
   return contact.history.filter((entry) => entry.type === "call_attempt").length;
-}
-
-export function getRecommendedFollowUpAt(contact: Contact, now: number): number {
-  const completedAttempts = getAttemptCount(contact);
-  const [first, later] = FOLLOW_UP_RULES_MS[contact.source];
-  return now + (completedAttempts === 0 ? first : later);
 }
 
 export function moveContact(
@@ -257,9 +245,7 @@ export function recordCallOutcome(
       : "call_later";
   if (!isMoveAllowed(contact.status, target)) return state;
 
-  const scheduledAt = input.outcome === "no_answer"
-    ? input.scheduledAt ?? getRecommendedFollowUpAt(contact, now)
-    : input.scheduledAt;
+  const scheduledAt = input.scheduledAt;
   const createsNextActivity = input.outcome !== "disqualified";
   if (
     createsNextActivity &&
@@ -311,6 +297,7 @@ export function recordCallOutcome(
 }
 
 export type BoardOperation =
+  | { kind: "workspace"; contactId: string; input: WorkspaceInput }
   | { kind: "move"; contactId: string; target: Contact["status"] }
   | { kind: "confirm_move"; draft: ContactMoveDraft; activity?: ScheduleInput }
   | { kind: "schedule"; contactId: string; input: ScheduleInput }
@@ -326,7 +313,9 @@ export function applyBoardOperation(
   now: number,
 ): BoardOperationResult {
   if (!state) return { accepted: false, state, reason: "unavailable" };
-  const next = operation.kind === "move"
+  const next = operation.kind === "workspace"
+    ? applyWorkspaceInput(state, operation.contactId, operation.input, now)
+    : operation.kind === "move"
     ? moveContact(state, operation.contactId, operation.target, now)
     : operation.kind === "confirm_move"
       ? confirmContactMove(state, operation.draft, operation.activity, now)
@@ -334,7 +323,9 @@ export function applyBoardOperation(
       ? scheduleActivity(state, operation.contactId, operation.input, now)
       : recordCallOutcome(state, operation.contactId, operation.input, now);
   if (next === state) {
-    const dueAt = operation.kind === "schedule"
+    const dueAt = operation.kind === "workspace" && operation.input.kind === "meeting"
+      ? operation.input.dueAt
+      : operation.kind === "schedule"
       ? operation.input.dueAt
       : operation.kind === "outcome"
         ? operation.input.scheduledAt

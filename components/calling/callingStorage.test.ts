@@ -32,6 +32,25 @@ describe("odolnost úložiště dema", () => {
     expect(result.state.contacts.length).toBeGreaterThan(0);
   });
 
+  it("doplní starší 17kontaktní demo bez přepsání práce a bez duplicit při dalším načtení", () => {
+    const initial = createDemoState(NOW);
+    const legacy = { ...initial, contacts: initial.contacts.slice(0, 17) };
+    const edited = moveContact(legacy, "demo-7", "to_call", NOW);
+    const existing = edited.contacts.find((contact) => contact.id === "demo-7")!;
+    existing.history.unshift({ id: "user-note", at: NOW, type: "note", label: "Poznámka uložena", note: "Vlastní rozepsaný postup makléře." });
+    let stored = JSON.stringify(edited);
+    const storage = { getItem: () => stored, setItem: (_key: string, value: string) => { stored = value; } };
+
+    const expanded = readDemoState(storage, NOW);
+    expect(expanded.readStatus).toBe("valid");
+    expect(expanded.state.contacts.length).toBeGreaterThanOrEqual(50);
+    expect(expanded.state.contacts.find((contact) => contact.id === "demo-7")).toEqual(existing);
+    expect(persistDemoState(storage, expanded.state, expanded.persistence).status).toBe("saved");
+    const reloaded = readDemoState(storage, NOW + 1_000);
+    expect(reloaded.state).toEqual(expanded.state);
+    expect(new Set(reloaded.state.contacts.map((contact) => contact.id)).size).toBe(expanded.state.contacts.length);
+  });
+
   it("po chybě čtení automaticky nepřepíše předexistující validní stav", () => {
     const original = JSON.stringify(createDemoState(NOW - 60_000));
     let stored = original;

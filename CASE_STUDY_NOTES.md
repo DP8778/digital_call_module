@@ -1,3 +1,9 @@
+## Aktualizace 11. 12. 2026
+
+Druhá aplikace UX výzkumu nahrazuje původní detail dvěma pracovními oblastmi: kontext a zápis. Výsledek se zapisuje inline, poznámka se ukládá samostatně a další kontakt navazuje na zachycený výběr. Schůzky mají vlastní výsledky včetně pokračujícího jednání. Rozepsaná práce se obnovuje po návratu ke kontaktu; koncové stavy lze znovu otevřít s důvodem. Fronta odděluje připravené hovory od dnešních budoucích termínů. Krátká doporučení 30/60 sekund byla odstraněna.
+
+Níže je historický popis předchozích iterací; pasáže o samostatném výsledkovém dialogu a doporučených intervalech už nepopisují současný stav. Přínosy zůstávají hypotézami do testování s makléři. Vizuální ověření této iterace není dokončené.
+
 # Obvolávání – poznámky pro UX/UI case study
 
 ## Původ a role

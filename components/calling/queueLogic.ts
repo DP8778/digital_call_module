@@ -3,11 +3,11 @@ import { pragueDayKey, relativeDayLabel } from "./time";
 import type { QueueFilters } from "./uiState";
 import type { Contact } from "./types";
 
-export type QueueGroupId = "missed" | "today" | "later" | "unscheduled";
+export type QueueGroupId = "missed" | "ready" | "today" | "later" | "unscheduled";
 
 export function getQueueGroup(contact: Contact, now: number): QueueGroupId {
   if (!contact.nextActivity) {
-    return contact.status === "to_call" ? "today" : "unscheduled";
+    return contact.status === "to_call" ? "ready" : "unscheduled";
   }
   if (contact.nextActivity.dueAt < now) return "missed";
   if (pragueDayKey(contact.nextActivity.dueAt) === pragueDayKey(now)) return "today";
@@ -95,4 +95,9 @@ export function formatCzechCount(
 
 export function formatAttemptCount(count: number): string {
   return formatCzechCount(count, ["pokus", "pokusy", "pokusů"]);
+}
+
+export function orderWorkQueue(contacts: Contact[], now: number): Contact[] {
+  const order: QueueGroupId[] = ["missed", "ready", "today", "unscheduled", "later"];
+  return order.flatMap(group => sortQueueContacts(contacts.filter(contact => getQueueGroup(contact, now) === group)));
 }

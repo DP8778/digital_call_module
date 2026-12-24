@@ -1,5 +1,5 @@
 import { createDemoState } from "./mockContacts";
-import { DEMO_STORAGE_KEY, restoreDemoState } from "./stateLogic";
+import { applyTimeRules, DEMO_STORAGE_KEY, restoreDemoState } from "./stateLogic";
 import type { DemoState } from "./types";
 
 export type DemoReadStatus = "missing" | "invalid" | "unavailable" | "valid";
@@ -30,8 +30,14 @@ export function readDemoState(
       };
     }
     const restored = restoreDemoState(serialized, now);
+    // Doplňujeme pouze nové ukázkové kontakty, uloženou práci nepřepisujeme.
+    const existingIds = new Set(restored.state.contacts.map((contact) => contact.id));
+    const additions = createDemoState(now).contacts.filter((contact) => !existingIds.has(contact.id));
+    const state = additions.length
+      ? applyTimeRules({ ...restored.state, updatedAt: now, contacts: [...restored.state.contacts, ...additions] }, now)
+      : restored.state;
     return {
-      state: restored.state,
+      state,
       readStatus: restored.recovered ? "invalid" : "valid",
       persistence: "enabled",
       notice: restored.recovered ? "recovered" : null,

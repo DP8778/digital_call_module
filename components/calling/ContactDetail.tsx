@@ -1,156 +1,72 @@
 "use client";
 
-import { AlertCircle, ArrowLeft, CalendarClock, CheckCircle2, ChevronDown, Clock3, Mail, MapPin, Phone, PhoneCall, Play } from "lucide-react";
+import { useEffect, useRef, useState } from "react";
+import { Phone, CalendarClock, ArrowRight } from "lucide-react";
 import AccessibleModal from "./AccessibleModal";
 import { allowedMoves, COLUMN_LABEL_CS } from "./allowedMoves";
-import { ACTIVITY_LABEL, SOURCE_LABEL, TYPE_LABEL } from "./labels";
-import { formatAttemptCount } from "./queueLogic";
+import { SOURCE_LABEL, TYPE_LABEL } from "./labels";
 import { getQueuePresentation } from "./queuePresentation";
 import { getAttemptCount } from "./stateLogic";
 import StatusPill from "./StatusPill";
-import { formatContextualPragueDateTime, formatPragueDateTime, formatPragueDateTimePrecise } from "./time";
-import type { ActionFeedback, ColumnId, Contact } from "./types";
-import type { CallingView } from "./uiState";
+import WorkComposer from "./WorkComposer";
+import { formatPragueDateTime } from "./time";
+import type { ActionFeedback, ColumnId, Contact, OutcomeInput, SubmitResult } from "./types";
+import type { WorkspaceInput } from "./workspaceLogic";
 
-export default function ContactDetail({
-  contact,
-  now,
-  active,
-  feedback,
-  onClose,
-  originView,
-  onBackToOrigin,
-  onOpenInWork,
-  onDismissFeedback,
-  onMove,
-  onRecordOutcome,
-  onSchedule,
-}: {
-  contact: Contact;
-  now: number;
-  active: boolean;
-  feedback: ActionFeedback | null;
-  onClose: () => void;
-  originView: CallingView;
-  onBackToOrigin: () => void;
-  onOpenInWork: () => void;
-  onDismissFeedback: () => void;
-  onMove: (target: ColumnId) => void;
-  onRecordOutcome: () => void;
-  onSchedule: () => void;
+export default function ContactDetail({ contact, now, active, feedback, onClose, onMove, onSchedule, onOutcome, onWorkspace, onAdvance, nextName, position }: {
+  contact: Contact; now: number; active: boolean; feedback: ActionFeedback | null;
+  onClose: () => void; onMove: (target: ColumnId) => void; onSchedule: () => void;
+  onOutcome: (input: OutcomeInput) => SubmitResult;
+  onWorkspace: (input: WorkspaceInput) => SubmitResult;
+  onAdvance: () => void; nextName?: string; position: string;
 }) {
-  const attempts = getAttemptCount(contact);
+  const previousStatus = useRef(contact.status);
+  useEffect(() => {
+    if (previousStatus.current !== contact.status) {
+      document.getElementById("work-composer-heading")?.focus();
+      previousStatus.current = contact.status;
+    }
+  }, [contact.status]);
+  const [reopenReason, setReopenReason] = useState("");
+  const [reopenError, setReopenError] = useState("");
+  const [allHistory, setAllHistory] = useState(false);
   const attention = getQueuePresentation(contact, now);
-  const attentionTone = attention.kind === "overdue"
-    ? "urgency-overdue"
-    : attention.kind === "ready" || attention.kind === "missing"
-      ? "urgency-ready"
-      : "tone-neutral";
-  const attentionInk = attention.kind === "overdue"
-    ? "urgency-overdue-ink"
-    : attention.kind === "ready" || attention.kind === "missing"
-      ? "urgency-ready-ink"
-      : "dc-text-muted";
-  const AttentionIcon = attention.kind === "overdue" ? AlertCircle : attention.kind === "ready" ? PhoneCall : CalendarClock;
-  const isTerminal = contact.status === "listed" || contact.status === "disqualified";
+  const history = [...contact.history].sort((a,b) => b.at-a.at);
+  const relevant = history.filter(e => ["call_attempt", "note", "activity_completed"].includes(e.type) || (e.type === "status_change" && e.label === "Jednání znovu otevřeno"));
+  const latestNote = relevant.find(e => e.note);
+  const terminal = ["listed", "disqualified"].includes(contact.status);
   const isNew = contact.status === "backlog";
-  const history = [...contact.history].sort((a, b) => b.at - a.at);
-  const lastInteraction = history.find((entry) => entry.type === "call_attempt") ?? history[0];
-  const primaryMoveTarget: ColumnId | null = contact.status === "backlog" || contact.status === "call_later"
-    ? "to_call"
-    : contact.status === "meeting"
-      ? "listed"
-      : null;
-  const moves = allowedMoves[contact.status].filter((target) => {
-    if (target === primaryMoveTarget) return false;
-    if (target === "call_later") return contact.nextActivity?.type === "call";
-    if (target === "meeting") return contact.nextActivity?.type === "meeting";
-    return true;
-  });
-
-  const primaryAction = contact.status === "to_call"
-    ? { label: "Zaznamenat výsledek hovoru", icon: PhoneCall, action: onRecordOutcome }
-    : contact.status === "backlog"
-      ? { label: "Začít zpracovávat", icon: Play, action: () => onMove("to_call") }
-      : contact.status === "call_later"
-        ? { label: "Přejít k hovoru nyní", icon: PhoneCall, action: () => onMove("to_call") }
-        : contact.status === "meeting"
-          ? { label: "Označit jako nabranou nemovitost", icon: CheckCircle2, action: () => onMove("listed") }
-        : null;
-  const PrimaryIcon = primaryAction?.icon;
-
-  return (
-    <AccessibleModal title={contact.name} description={`${contact.subtype} · ${contact.city}`} onClose={onClose} size="lg" active={active}>
-      <div className="p-4 sm:p-5">
-        {feedback ? (
-          <section role="status" className={`${feedback.tone === "error" ? "tone-danger" : "tone-success"} mb-5 rounded-2xl border p-4`}>
-            <div className="flex gap-3">{feedback.tone === "error" ? <AlertCircle className="mt-0.5 size-5 shrink-0" aria-hidden="true" /> : <CheckCircle2 className="mt-0.5 size-5 shrink-0" aria-hidden="true" />}<div className="min-w-0 flex-1"><h3 className="font-semibold">{feedback.title}</h3><p className="mt-1 text-sm">{feedback.description}</p><div className="mt-2"><StatusPill status={contact.status} /></div>{feedback.nextStep ? <p className="mt-2 text-sm font-semibold">Další krok: {feedback.nextStep}</p> : null}</div></div>
-            <div className="mt-4 flex flex-wrap gap-2 pl-8"><button type="button" onClick={onBackToOrigin} className="button-secondary h-10 px-3"><ArrowLeft className="size-4" aria-hidden="true" />{originView === "new" ? "Zpět k novým kontaktům" : "Zpět do fronty"}</button>{originView === "new" && contact.status === "to_call" ? <button type="button" onClick={onOpenInWork} className="button-secondary h-10 px-3">Otevřít v K řešení</button> : null}<button type="button" onClick={onDismissFeedback} className="button-quiet h-10 px-3">Zůstat v detailu</button></div>
-          </section>
-        ) : null}
-
-        <section aria-labelledby="attention-heading" className={`rounded-2xl border px-4 py-3.5 ${attentionTone}`}>
-          <div className="flex flex-wrap items-center gap-2">{!isNew ? <AttentionIcon className={`size-4 ${attentionInk}`} aria-hidden="true" /> : null}<StatusPill status={contact.status} /><span className="dc-text-muted text-xs font-semibold uppercase tracking-[0.08em]">{isNew ? "Nový kontakt" : "Proč teď?"}</span>{!isNew && attention.badge ? <span className={`urgency-badge ${attentionTone}`}>{attention.badge}</span> : null}</div>
-          <h3 id="attention-heading" className="dc-text-primary mt-2 text-base font-semibold sm:text-lg">{isNew ? "Kontakt zatím není ve zpracování." : attention.reason}</h3>
-          {attention.dueAt !== null ? <p className="dc-text-muted mt-1 text-sm">{attention.activity} · <time dateTime={new Date(attention.dueAt).toISOString()}>{formatPragueDateTimePrecise(attention.dueAt)}</time></p> : null}
+  return <AccessibleModal title={contact.name} description={`${contact.subtype} · ${contact.city}`} onClose={onClose} size="lg" active={active}>
+    <div className="work-identity flex flex-wrap items-center justify-between gap-3 border-b px-5 py-3 sm:px-6">
+      <div className="flex items-center gap-2"><Phone className="size-4" aria-hidden="true" /><strong className="dc-text-primary text-base font-semibold">{contact.phone}</strong><span className="dc-text-faint text-xs">Demo · bez vytáčení</span></div>
+      <span className="dc-text-muted text-xs">{position}</span>
+    </div>
+    {feedback && <div role="status" className={`${feedback.tone === "error" ? "tone-danger" : "tone-success"} mx-5 mt-4 rounded-xl px-4 py-3 text-sm`}><strong>{feedback.title}</strong><p className="mt-1">{feedback.nextStep || feedback.description}</p></div>}
+    <div className="work-detail-grid">
+      <aside className="work-context">
+        <div className="flex items-center justify-between gap-2"><h3 className="dc-text-primary text-sm font-semibold">Před kontaktem</h3><StatusPill status={contact.status} /></div>
+        <section className="work-context-section">
+          <div className="dc-text-muted flex items-center gap-2 text-xs"><CalendarClock className="size-4" />{isNew ? "Nový kontakt" : terminal ? "Uzavřený kontakt" : "Aktuální úkol"}</div>
+          <p className={`mt-2 text-sm font-medium ${attention.kind === "overdue" ? "urgency-overdue-ink" : "dc-text-primary"}`}>{isNew ? "Prohlédněte si kontext a převezměte kontakt do své fronty." : attention.reason}</p>
+          {contact.nextActivity && <time className="dc-text-muted mt-1 block text-sm" dateTime={new Date(contact.nextActivity.dueAt).toISOString()}>{formatPragueDateTime(contact.nextActivity.dueAt)}</time>}
+          {!isNew && !terminal && <button type="button" className="button-quiet mt-2 min-h-9 px-0 text-xs underline underline-offset-4" onClick={onSchedule}>{contact.nextActivity ? "Změnit domluvený termín" : "Naplánovat aktivitu"}</button>}
         </section>
-
-        <div className="mt-4 grid gap-4 lg:grid-cols-[minmax(0,1.35fr)_minmax(250px,.65fr)]">
-          <div className="space-y-5">
-            <section aria-labelledby="context-heading">
-              <h3 id="context-heading" className="dc-text-primary text-sm font-semibold">Kontext před akcí</h3>
-              <div className="mt-2.5 grid gap-3 sm:grid-cols-2">
-                <div className="detail-card rounded-2xl border p-3.5"><div className="dc-text-muted text-xs font-semibold uppercase tracking-wide">Nemovitost</div><div className="dc-text-primary mt-1.5 font-semibold">{contact.subtype}</div><div className="dc-text-muted mt-1 text-sm">{TYPE_LABEL[contact.type]} · {contact.city} · {SOURCE_LABEL[contact.source]}</div></div>
-                <div className="detail-card rounded-2xl border p-3.5"><div className="dc-text-muted text-xs font-semibold uppercase tracking-wide">Poslední interakce</div><div className="dc-text-primary mt-1.5 font-semibold">{lastInteraction?.label ?? "Zatím bez interakce"}</div>{lastInteraction ? <div className="dc-text-muted mt-1 text-sm">{formatPragueDateTime(lastInteraction.at)}</div> : null}{lastInteraction?.note ? <p className="dc-text-primary mt-2 text-sm leading-relaxed">{lastInteraction.note}</p> : null}</div>
-              </div>
-            </section>
-
-            {primaryAction && PrimaryIcon && !feedback ? (
-              <section aria-labelledby="primary-action-heading">
-                <h3 id="primary-action-heading" className="dc-text-primary text-sm font-semibold">Hlavní akce</h3>
-                <button type="button" onClick={primaryAction.action} className={`${isNew ? "button-primary" : "button-work"} mt-2.5 h-auto w-full justify-center px-3 py-2 sm:w-auto sm:justify-start`}><span className="button-icon-slot" aria-hidden="true"><PrimaryIcon className="size-5" /></span><span>{primaryAction.label}</span></button>
-              </section>
-            ) : null}
-
-            {!isNew ? <section aria-labelledby="next-step-heading">
-              <div className="flex items-center justify-between gap-3"><h3 id="next-step-heading" className="dc-text-primary text-sm font-semibold">Příští krok</h3>{!isTerminal ? <button type="button" onClick={onSchedule} className="button-secondary min-h-9 px-3 py-1.5 text-xs">{contact.nextActivity ? "Upravit termín" : "Naplánovat aktivitu"}</button> : null}</div>
-              {isTerminal ? (
-                <div className="tone-neutral mt-3 rounded-2xl border p-4 text-sm">Proces je uzavřený. V tomto stavu nelze plánovat novou aktivitu.</div>
-              ) : contact.nextActivity ? (
-                <div className="next-step-card tone-neutral mt-2.5 flex gap-3 rounded-2xl border p-3.5">{attention.kind === "overdue" ? <AlertCircle className="urgency-overdue-ink mt-0.5 size-5 shrink-0" aria-hidden="true" /> : <CalendarClock className="dc-text-muted mt-0.5 size-5 shrink-0" aria-hidden="true" />}<div><div className="dc-text-primary font-semibold">{attention.kind === "overdue" ? <><span className="urgency-overdue-ink">Po termínu</span> · </> : null}{ACTIVITY_LABEL[contact.nextActivity.type]}</div><div className="dc-text-muted mt-1 text-sm">{formatContextualPragueDateTime(contact.nextActivity.dueAt, now)}</div></div></div>
-              ) : attention.kind === "ready" ? (
-                <div className="next-step-card tone-neutral mt-3 flex gap-3 rounded-2xl border p-3.5 text-sm"><PhoneCall className="urgency-ready-ink mt-0.5 size-5 shrink-0" aria-hidden="true" /><div><div className="urgency-ready-ink font-semibold">Připraveno k hovoru</div><p className="dc-text-muted mt-1">Kontakt nemá naplánovaný termín; hovor lze řešit nyní.</p></div></div>
-              ) : (
-                <div className="next-step-card tone-neutral mt-3 flex gap-3 rounded-2xl border border-dashed p-3.5 text-sm"><CalendarClock className="urgency-ready-ink mt-0.5 size-5 shrink-0" aria-hidden="true" /><div><div className="urgency-ready-ink font-semibold">Chybí další krok</div><p className="dc-text-muted mt-1">Kontakt nemá naplánovanou příští aktivitu.</p></div></div>
-              )}
-            </section> : null}
-
-            <details className="detail-card rounded-2xl border">
-              <summary className="focus-ring dc-text-primary cursor-pointer rounded-2xl px-4 py-3 text-sm font-semibold">Úplné kontaktní údaje</summary>
-              <dl className="grid gap-4 border-t p-4 sm:grid-cols-2" style={{ borderColor: "var(--dc-border)" }}>
-                <div><dt className="dc-text-muted flex items-center gap-1.5 text-xs font-medium uppercase tracking-wide"><Phone className="size-3.5" aria-hidden="true" />Telefon</dt><dd className="dc-text-primary mt-1 font-medium">{contact.phone}</dd><dd className="dc-text-faint mt-0.5 text-xs">Syntetický, nelze vytáčet</dd></div>
-                <div><dt className="dc-text-muted flex items-center gap-1.5 text-xs font-medium uppercase tracking-wide"><Mail className="size-3.5" aria-hidden="true" />E-mail</dt><dd className="dc-text-primary mt-1 break-all font-medium">{contact.email}</dd></div>
-                <div><dt className="dc-text-muted flex items-center gap-1.5 text-xs font-medium uppercase tracking-wide"><MapPin className="size-3.5" aria-hidden="true" />Lokalita</dt><dd className="dc-text-primary mt-1 font-medium">{contact.city}</dd></div>
-                <div><dt className="dc-text-muted text-xs font-medium uppercase tracking-wide">Evidence</dt><dd className="dc-text-primary mt-1 font-medium">{formatAttemptCount(attempts)} · od {formatPragueDateTime(contact.createdAt)}</dd></div>
-              </dl>
-            </details>
-
-            <section aria-labelledby="history-heading">
-              <h3 id="history-heading" className="dc-text-primary text-sm font-semibold">Historie</h3>
-              <ol className="mt-3">
-                {history.map((entry, index) => (
-                  <li key={entry.id} className="relative grid grid-cols-[20px_1fr] gap-3 pb-4 last:pb-0">{index < history.length - 1 ? <span className="absolute left-[9px] top-5 h-[calc(100%-10px)] w-px bg-[var(--dc-border-strong)]" aria-hidden="true" /> : null}<span className="relative mt-1 grid size-5 place-items-center rounded-full border bg-[var(--dc-surface-elevated)]" style={{ borderColor: "var(--dc-border-strong)" }}><span className="size-1.5 rounded-full bg-[var(--dc-text-faint)]" /></span><div><div className="dc-text-primary text-sm font-medium">{entry.label}</div><div className="dc-text-muted mt-0.5 flex items-center gap-1 text-xs"><Clock3 className="size-3" aria-hidden="true" />{formatPragueDateTime(entry.at)}</div>{entry.note ? <p className="surface-subtle dc-text-primary mt-2 rounded-xl px-3 py-2 text-sm leading-relaxed">{entry.note}</p> : null}</div></li>
-                ))}
-              </ol>
-            </section>
-          </div>
-
-          <aside className="process-actions space-y-4 rounded-2xl border p-4 lg:self-start">
-            {moves.length > 0 ? <details><summary className="focus-ring dc-text-primary flex cursor-pointer list-none items-center justify-between gap-2 rounded-lg text-sm font-semibold [&::-webkit-details-marker]:hidden">Další změny stavu<ChevronDown className="size-4 shrink-0" aria-hidden="true" /></summary><div className="mt-3 grid gap-1">{moves.map((target) => <button key={target} type="button" onClick={() => onMove(target)} className="button-quiet h-auto justify-start px-2 py-2.5 text-left">Přesunout do „{COLUMN_LABEL_CS[target]}“</button>)}</div></details> : <p className="dc-text-muted text-sm leading-relaxed">{isTerminal ? "Tento stav je koncový. Kontakt zůstává dohledatelný v Kanbanu." : "Hlavní povolený krok je dostupný výše v detailu."}</p>}
-            <div className="dc-text-muted border-t pt-4 text-xs leading-relaxed" style={{ borderColor: "var(--dc-border)" }}>Demo neuskutečňuje hovory ani neposílá e-maily. Všechna data jsou syntetická a uložená pouze v tomto prohlížeči.</div>
-          </aside>
-        </div>
+        <section className="work-context-section"><h4 className="dc-text-muted text-xs">Poslední dohoda / poznámka</h4><p className="dc-text-primary mt-2 whitespace-pre-wrap text-sm leading-relaxed">{latestNote?.note || "Zatím bez poznámky. Při prvním kontaktu doplňte důležité souvislosti."}</p>{latestNote && <p className="dc-text-faint mt-2 text-xs">{formatPragueDateTime(latestNote.at)}</p>}</section>
+        <details className="work-context-section"><summary className="focus-ring dc-text-primary cursor-pointer text-sm font-medium">Údaje a další možnosti</summary><dl className="dc-text-muted mt-3 space-y-3 text-sm"><div><dt>Nemovitost</dt><dd className="dc-text-primary">{TYPE_LABEL[contact.type]} · {contact.subtype} · {contact.city}</dd></div><div><dt>Zdroj</dt><dd className="dc-text-primary">{SOURCE_LABEL[contact.source]}</dd></div><div><dt>E-mail</dt><dd className="dc-text-primary break-all">{contact.email}</dd></div><div><dt>Pokusy o hovor</dt><dd className="dc-text-primary">{getAttemptCount(contact)}</dd></div></dl>
+          {!isNew && allowedMoves[contact.status].filter(t => !["listed", "meeting", "call_later"].includes(t)).map(target => <button key={target} type="button" onClick={() => onMove(target)} className="button-quiet mt-3 w-full justify-start text-xs">Přesunout: {COLUMN_LABEL_CS[target]}</button>)}
+          {terminal && <form className="mt-4 border-t pt-4" onSubmit={event => { event.preventDefault(); if (!reopenReason.trim()) { setReopenError("Doplňte důvod znovuotevření."); return; } const response = onWorkspace({ kind: "reopen", note: reopenReason }); if (!response.accepted) setReopenError(response.message); }}><label className="dc-text-primary text-sm" htmlFor="reopen-reason">Důvod znovuotevření</label><textarea id="reopen-reason" className="field mt-2 w-full p-2 text-sm" value={reopenReason} onChange={event => setReopenReason(event.target.value)} rows={2} maxLength={500} /><p className="dc-text-muted mt-1 text-xs">Historie zůstane zachovaná. Kontakt se vrátí do K řešení.</p>{reopenError && <p role="alert" className="urgency-overdue-ink text-sm">{reopenError}</p>}<button type="submit" className="button-secondary mt-2 text-xs">Znovu otevřít jednání</button></form>}
+        </details>
+      </aside>
+      <div className="work-main">
+        {isNew && <section className="surface-subtle mb-5 rounded-xl p-4"><h3 className="dc-text-primary font-semibold">Převzít kontakt</h3><p className="dc-text-muted mt-1 text-sm">Přidá se do K řešení. Potom zde rovnou zaznamenáte první hovor.</p><button type="button" className="button-primary mt-3" onClick={() => onMove("to_call")}>Začít zpracovávat <ArrowRight className="size-4" /></button></section>}
+        {contact.status === "call_later" && <section className="surface-subtle mb-5 rounded-xl p-4"><h3 className="dc-text-primary text-sm font-semibold">Hovor je naplánovaný na později</h3><p className="dc-text-muted mt-1 text-sm">Pokud jste s kontaktem mluvili dříve, můžete výsledek zapsat už nyní.</p><button type="button" className="button-secondary mt-3" onClick={() => onMove("to_call")}>Přejít k zápisu hovoru</button></section>}
+        <WorkComposer key={`${contact.id}-${contact.status}`} contact={contact} nextName={nextName} onOutcome={onOutcome} onWorkspace={onWorkspace} onAdvance={onAdvance} />
+        <section className="work-history mt-6 border-t pt-5" aria-label="Historie kontaktu">
+          <div className="flex items-center justify-between gap-3"><h3 className="dc-text-primary text-sm font-semibold">{allHistory ? "Celá historie" : "Poslední zápisy"}</h3><button className="button-quiet min-h-9 text-xs" type="button" onClick={() => setAllHistory(!allHistory)} aria-expanded={allHistory}>{allHistory ? "Jen poslední zápisy" : `Celá historie (${history.length})`}</button></div>
+          <ol className="mt-2 space-y-3">{(allHistory ? history : relevant.filter(e => e.id !== latestNote?.id).slice(0,3)).map(entry => <li key={entry.id} className="work-history-entry border-l-2 pl-3"><p className="dc-text-primary text-sm font-medium">{entry.label}</p><time className="dc-text-faint text-xs">{formatPragueDateTime(entry.at)}</time>{entry.note && <p className="dc-text-muted mt-1 whitespace-pre-wrap text-sm leading-relaxed">{entry.note}</p>}</li>)}</ol>
+          {!allHistory && relevant.filter(e => e.id !== latestNote?.id).length === 0 && <p className="dc-text-muted mt-2 text-sm">Žádné starší zápisy. Systémové změny najdete v celé historii.</p>}
+        </section>
       </div>
-    </AccessibleModal>
-  );
+    </div>
+  </AccessibleModal>;
 }

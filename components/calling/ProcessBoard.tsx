@@ -171,12 +171,12 @@ function ProcessColumn({ column, items, active, overColumn, now, selectedId, onO
   const { setNodeRef } = useDroppable({ id: dropId(column), data: { column } });
   return (
     <section ref={setNodeRef} aria-labelledby={`column-${column}`} data-drop-state={dropState(active, overColumn, column)} className="process-column process-drop-zone min-w-0">
-      <header className="process-column-header carbon-surface min-h-[106px] p-3.5">
+      <header className="process-column-header carbon-surface p-3.5 xl:min-h-[106px]">
         <div className="flex items-center justify-between gap-2"><h2 id={`column-${column}`} className="text-sm font-bold text-white">{COLUMN_LABEL_CS[column]}</h2><span className="carbon-count rounded-lg px-2.5 py-1 text-xs font-bold text-white">{items.length}</span></div>
         <p className="carbon-muted mt-1.5 text-xs leading-relaxed">{COLUMN_DESCRIPTION_CS[column]}</p>
         {column === "backlog" ? <button type="button" onClick={onGoToNew} className="carbon-link focus-ring mt-2 inline-flex items-center gap-1 text-xs font-semibold">Prohlédnout nové <ArrowUpRight className="size-3.5" aria-hidden="true" /></button> : null}
       </header>
-      <div className="process-column-body relative min-h-44 space-y-2 p-3">
+      <div className="process-column-body relative space-y-2 xl:min-h-44 p-3">
         <DropMessage active={active} overColumn={overColumn} column={column} />
         {items.length === 0 ? <div className="dc-text-muted rounded-[var(--dc-radius)] border border-dashed border-[var(--dc-border)] bg-[var(--dc-surface)] px-3 py-8 text-center text-sm"><Inbox className="mx-auto mb-2 size-5" aria-hidden="true" />Zatím bez kontaktů</div> : items.map((contact) => <ProcessContactCard key={contact.id} contact={contact} now={now} selected={selectedId === contact.id} onOpen={() => onOpenContact(contact)} onRequestMove={(target) => onRequestMove(contact, target)} />)}
       </div>
@@ -271,7 +271,7 @@ export default function ProcessBoard({ contacts, now, filters, selectedId, onOpe
           <div className="flex flex-wrap items-start justify-between gap-3">
             <div>
               <p className="eyebrow">Přehled procesu</p>
-              <div className="mt-1 flex flex-wrap items-baseline gap-3"><h1 id="process-heading" tabIndex={-1} className="dc-text-primary focus-ring rounded-lg text-2xl font-bold tracking-[-0.035em] sm:text-[2rem]">Kanban</h1><span className="tone-neutral rounded-full border px-2.5 py-1 text-xs font-semibold">{formatCzechCount(contacts.length, ["kontakt", "kontakty", "kontaktů"])}</span></div>
+              <div className="mt-1 flex flex-wrap items-baseline gap-3"><h1 id="process-heading" tabIndex={-1} className="dc-text-primary focus-ring rounded-lg text-2xl font-bold tracking-[-0.035em] sm:text-[2rem]">Proces</h1><span className="tone-neutral rounded-full border px-2.5 py-1 text-xs font-semibold">{formatCzechCount(contacts.length, ["kontakt", "kontakty", "kontaktů"])}</span></div>
               <p className="dc-text-muted mt-1.5 text-sm leading-relaxed">Kontakty uspořádané podle aktuálního procesního stavu.</p>
             </div>
             <button type="button" onClick={onResetDemo} className="button-quiet ml-auto h-9 shrink-0 gap-1.5 px-2 text-xs"><RotateCcw className="size-3.5" aria-hidden="true" />Obnovit demo</button>
@@ -286,9 +286,8 @@ export default function ProcessBoard({ contacts, now, filters, selectedId, onOpe
           </section>
         ) : null}
 
-        <p id="process-scroll-hint" className="dc-text-faint mb-2 text-xs xl:hidden">Další stavy zobrazíte vodorovným posunutím →</p>
-        <div role="region" aria-label="Aktivní procesní stavy" aria-describedby="process-scroll-hint" tabIndex={0} onKeyDown={(event) => { if (activeContact || event.target !== event.currentTarget || (event.key !== "ArrowRight" && event.key !== "ArrowLeft")) return; event.preventDefault(); event.currentTarget.scrollBy({ left: event.key === "ArrowRight" ? 302 : -302 }); }} className="focus-ring -mx-4 overflow-x-auto overscroll-x-contain px-4 pb-3 sm:-mx-6 sm:px-6 xl:mx-0 xl:px-0">
-          <div className="grid w-full min-w-[1192px] grid-cols-4 items-stretch gap-4">
+        <div role="region" aria-label="Aktivní procesní stavy">
+          <div className="grid w-full grid-cols-1 items-start gap-4 md:grid-cols-2 xl:grid-cols-4">
             {ACTIVE_COLUMNS.map((column) => <ProcessColumn key={column} column={column} items={contacts.filter((contact) => contact.status === column)} active={activeContact} overColumn={overColumn} now={now} selectedId={selectedId} onOpenContact={onOpenContact} onRequestMove={prepareMove} onGoToNew={onGoToNew} />)}
           </div>
         </div>

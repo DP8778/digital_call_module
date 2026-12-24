@@ -1,7 +1,9 @@
 "use client";
 
-import { AlertCircle, ArrowRight, CalendarClock, ChevronRight, CircleCheck, Inbox, PhoneCall, RotateCcw, Search } from "lucide-react";
+import { AlertCircle, ArrowRight, CalendarClock, CircleCheck, Inbox, MessageSquareText, PhoneCall, RotateCcw, Search } from "lucide-react";
 import { useMemo } from "react";
+import FilterSelect from "./FilterSelect";
+import ContactSearchInput from "./ContactSearchInput";
 import ActiveFilters from "./ActiveFilters";
 import { COLUMN_LABEL_CS } from "./allowedMoves";
 import { SOURCE_LABEL } from "./labels";
@@ -12,21 +14,22 @@ import {
   getFirstAttentionContact,
   getQueueGroup,
   getQueueSummary,
-  sortQueueContacts,
+  orderWorkQueue,
   type QueueGroupId,
 } from "./queueLogic";
-import { getQueuePresentation } from "./queuePresentation";
+import { getLatestBrokerNote, getQueuePresentation } from "./queuePresentation";
 import { getAttemptCount } from "./stateLogic";
 import StatusPill from "./StatusPill";
-import { formatPragueDateTimePrecise } from "./time";
+import { formatPragueDate, formatPragueTimePrecise } from "./time";
 import type { QueueFilters } from "./uiState";
 import type { ColumnId, Contact } from "./types";
 
 const GROUP_META: Record<QueueGroupId, { title: string; description: string }> = {
   missed: { title: "Zmeškané", description: "Termín už uplynul — rozhodněte o dalším kroku" },
-  today: { title: "Dnes", description: "Připravené nyní nebo naplánované na zbytek dne" },
-  later: { title: "Později", description: "Aktivity po dnešku; nyní nevyžadují zásah" },
+  ready: { title: "Připraveno k hovoru", description: "Bez domluveného termínu · lze řešit nyní" },
+  today: { title: "Dnes naplánováno", description: "Domluvené aktivity na zbytek dne" },
   unscheduled: { title: "Bez termínu", description: "Kontakty bez určené příští aktivity" },
+  later: { title: "Později", description: "Aktivity po dnešku; nyní nevyžadují zásah" },
 };
 
 type Props = {
@@ -40,8 +43,9 @@ type Props = {
   onGoToNew: () => void;
 };
 
-function QueueContactRow({ contact, now, selected, index, onOpen }: { contact: Contact; now: number; selected: boolean; index: number; onOpen: () => void }) {
+function QueueContactRow({ contact, now, selected, onOpen }: { contact: Contact; now: number; selected: boolean; onOpen: () => void }) {
   const presentation = getQueuePresentation(contact, now);
+  const note = getLatestBrokerNote(contact);
   const urgencyInk = presentation.kind === "overdue"
     ? "urgency-overdue-ink"
     : presentation.kind === "ready" || presentation.kind === "missing"
@@ -49,18 +53,27 @@ function QueueContactRow({ contact, now, selected, index, onOpen }: { contact: C
       : "dc-text-muted";
 
   return (
-    <button id={`queue-contact-${contact.id}`} type="button" data-selected={selected} onClick={onOpen} className={`contact-row focus-ring group grid w-full gap-2 px-4 py-3 text-left transition-colors duration-150 hover:bg-[var(--dc-hover)] sm:grid-cols-[minmax(0,1.1fr)_minmax(0,1.4fr)_180px_28px] sm:items-center sm:gap-4 ${index > 0 ? "border-t border-[var(--dc-border)]" : ""}`}>
-      <div className="min-w-0"><div className="dc-text-primary dc-wrap-anywhere font-semibold">{contact.name}</div><div className="dc-text-muted dc-wrap-anywhere mt-0.5 text-sm">{contact.subtype} · {contact.city}</div></div>
-      <div className="min-w-0">
-        <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5">
-          <span className={`dc-text-primary text-sm font-semibold ${presentation.kind !== "missing" ? "md:w-[72px] md:shrink-0" : ""}`}>{presentation.activity}</span>
-          {presentation.dueAt !== null ? <time dateTime={new Date(presentation.dueAt).toISOString()} className="dc-text-muted text-sm font-medium lg:w-[150px] lg:shrink-0">{formatPragueDateTimePrecise(presentation.dueAt)}</time> : null}
-          {presentation.badge ? <span className={`queue-urgency-label ${urgencyInk}`}>{presentation.kind === "overdue" ? <AlertCircle className="size-3.5 shrink-0" aria-hidden="true" /> : presentation.kind === "ready" ? <PhoneCall className="size-3.5 shrink-0" aria-hidden="true" /> : presentation.kind === "missing" ? <CalendarClock className="size-3.5 shrink-0" aria-hidden="true" /> : null}{presentation.badge}</span> : null}
-        </div>
-        <div className="dc-text-faint mt-1 text-xs">{SOURCE_LABEL[contact.source]} · {formatAttemptCount(getAttemptCount(contact))}</div>
-      </div>
-      <div className="flex items-center justify-between gap-3 sm:justify-end"><StatusPill status={contact.status} /></div>
-      <span className="row-open-indicator hidden size-7 place-items-center rounded-lg sm:grid" aria-hidden="true"><ChevronRight className="size-4 transition-transform group-hover:translate-x-0.5" /></span>
+    <button id={`queue-contact-${contact.id}`} type="button" data-selected={selected} data-has-note={Boolean(note)} data-urgency={presentation.kind} onClick={onOpen} className="queue-timeline-row focus-ring group">
+      <span className="queue-timeline-when">
+        {presentation.dueAt !== null ? (
+          <time dateTime={new Date(presentation.dueAt).toISOString()} className="queue-timeline-date">
+            <span>{formatPragueDate(presentation.dueAt)}</span>
+            <strong>{formatPragueTimePrecise(presentation.dueAt)}</strong>
+          </time>
+        ) : <span className="queue-timeline-date queue-timeline-date-empty">{presentation.kind === "ready" ? "Nyní" : "Bez termínu"}</span>}
+        {presentation.badge ? <span className={`queue-urgency-label ${urgencyInk}`}>{presentation.kind === "overdue" ? <AlertCircle className="size-3.5 shrink-0" aria-hidden="true" /> : presentation.kind === "missing" ? <CalendarClock className="size-3.5 shrink-0" aria-hidden="true" /> : null}{presentation.badge}</span> : null}
+      </span>
+      <span className="queue-timeline-identity">
+        <strong className="dc-text-primary dc-wrap-anywhere queue-timeline-name">{contact.name}</strong>
+        <span className="dc-text-muted dc-wrap-anywhere queue-timeline-property">{contact.subtype} · {contact.city}</span>
+        <span className="dc-text-faint queue-timeline-source">{SOURCE_LABEL[contact.source]} · {formatAttemptCount(getAttemptCount(contact))}</span>
+      </span>
+      {note ? <span className="queue-timeline-note"><span className="queue-timeline-note-label"><MessageSquareText className="size-3.5 shrink-0" aria-hidden="true" />Poznámka</span><span className="queue-timeline-note-copy">{note}</span></span> : null}
+      <span className="queue-timeline-end">
+        <span className="queue-timeline-activity">{presentation.activity}</span>
+        <StatusPill status={contact.status} />
+        <span className="queue-timeline-open">Otevřít detail <span className="queue-timeline-open-icon" aria-hidden="true"><ArrowRight className="size-4 transition-transform group-hover:translate-x-0.5" /></span></span>
+      </span>
     </button>
   );
 }
@@ -71,8 +84,8 @@ export default function TodayView({ contacts, now, filters, selectedId, onFilter
   const filtersActive = filters.query.trim() !== "" || filters.source !== "all" || filters.status !== "all";
 
   const filteredContacts = useMemo(() => {
-    return sortQueueContacts(filterQueueContacts(contacts, filters));
-  }, [contacts, filters]);
+    return orderWorkQueue(filterQueueContacts(contacts, filters), now);
+  }, [contacts, filters, now]);
 
   const groups = useMemo(() => (Object.keys(GROUP_META) as QueueGroupId[]).map((id) => ({
     id,
@@ -93,7 +106,7 @@ export default function TodayView({ contacts, now, filters, selectedId, onFilter
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div>
             <p className="eyebrow">Pracovní fronta</p>
-            <h1 id="queue-heading" tabIndex={-1} className="dc-text-primary focus-ring mt-1 rounded-lg text-2xl font-bold tracking-[-0.035em] sm:text-[2rem]">Dnes / K řešení</h1>
+            <h1 id="queue-heading" tabIndex={-1} className="dc-text-primary focus-ring mt-1 rounded-lg text-2xl font-bold tracking-[-0.035em] sm:text-[2rem]">K řešení</h1>
             <p className="dc-text-muted mt-1.5 max-w-2xl text-sm leading-relaxed">Nejdřív vyřešte prošlé termíny a kontakty připravené k hovoru.</p>
           </div>
           <button type="button" onClick={onResetDemo} className="button-quiet ml-auto h-9 shrink-0 gap-1.5 px-2 text-xs"><RotateCcw className="size-3.5" aria-hidden="true" />Obnovit demo</button>
@@ -113,7 +126,7 @@ export default function TodayView({ contacts, now, filters, selectedId, onFilter
           {filtersActive ? <p className="queue-panel-selection w-full">Ve výběru: {formatCzechCount(summary.selectionResults, ["výsledek", "výsledky", "výsledků"])} · {formatCzechCount(summary.selectionAttention, ["naléhavý úkol", "naléhavé úkoly", "naléhavých úkolů"])}</p> : null}
         </div>
         <div className="lg:justify-self-end">
-          {firstAttention ? <button type="button" onClick={() => onOpenContact(firstAttention)} className="button-primary queue-panel-action w-full justify-between gap-4 pl-4 pr-1.5 lg:w-auto"><span>Otevřít první kontakt</span><span className="button-icon-slot" aria-hidden="true"><ArrowRight className="size-4" /></span></button>
+          {firstAttention ? <button type="button" onClick={() => onOpenContact(firstAttention)} className="button-primary queue-panel-action w-full justify-between gap-4 pl-4 pr-1.5 lg:w-auto"><span>Pokračovat ve výběru</span><span className="button-icon-slot" aria-hidden="true"><ArrowRight className="size-4" /></span></button>
             : filtersActive && summary.attentionTotal > 0 ? <button type="button" onClick={clearFilters} className="button-primary queue-panel-action w-full justify-between gap-4 pl-4 pr-1.5 lg:w-auto"><span>Zobrazit celou frontu</span><span className="button-icon-slot" aria-hidden="true"><ArrowRight className="size-4" /></span></button>
               : <button type="button" className="button-primary queue-panel-action w-full lg:w-auto" disabled>Nic naléhavého k otevření</button>}
           {filtersActive && !firstAttention && summary.attentionTotal > 0 ? <p className="queue-panel-muted mt-2 max-w-[250px] text-xs lg:text-right">Ve výběru není naléhavý kontakt.</p> : null}
@@ -125,22 +138,22 @@ export default function TodayView({ contacts, now, filters, selectedId, onFilter
           <span className="dc-text-muted mb-1.5 block text-xs font-semibold">Hledat kontakt</span>
           <span className="relative block">
             <Search className="dc-text-faint pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2" aria-hidden="true" />
-            <input type="search" value={filters.query} data-selected={Boolean(filters.query.trim())} onChange={(event) => onFiltersChange({ ...filters, query: event.target.value })} placeholder="Jméno, město, nemovitost…" className="field h-11 w-full pl-9 pr-3 text-sm" />
+            <ContactSearchInput value={filters.query} data-selected={Boolean(filters.query.trim())} onChange={(event) => onFiltersChange({ ...filters, query: event.target.value })} className="field h-11 w-full pl-9 pr-3 text-sm" />
           </span>
         </label>
         <label className="min-w-0">
           <span className="dc-text-muted mb-1.5 block text-xs font-semibold">Zdroj</span>
-          <select value={filters.source} data-selected={filters.source !== "all"} onChange={(event) => onFiltersChange({ ...filters, source: event.target.value as QueueFilters["source"] })} className="field h-11 w-full px-3 text-sm">
+          <FilterSelect aria-label="Zdroj" value={filters.source} data-selected={filters.source !== "all"} onChange={(event) => onFiltersChange({ ...filters, source: event.target.value as QueueFilters["source"] })} className="field h-11 w-full px-3 text-sm">
             <option value="all">Všechny zdroje</option>
             {Object.entries(SOURCE_LABEL).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
-          </select>
+          </FilterSelect>
         </label>
         <label className="min-w-0">
           <span className="dc-text-muted mb-1.5 block text-xs font-semibold">Procesní stav</span>
-          <select value={filters.status} data-selected={filters.status !== "all"} onChange={(event) => onFiltersChange({ ...filters, status: event.target.value as QueueFilters["status"] })} className="field h-11 w-full px-3 text-sm">
+          <FilterSelect aria-label="Procesní stav" value={filters.status} data-selected={filters.status !== "all"} onChange={(event) => onFiltersChange({ ...filters, status: event.target.value as QueueFilters["status"] })} className="field h-11 w-full px-3 text-sm">
             <option value="all">Všechny stavy</option>
             {(["to_call", "call_later", "meeting"] as ColumnId[]).map((value) => <option key={value} value={value}>{COLUMN_LABEL_CS[value]}</option>)}
-          </select>
+          </FilterSelect>
         </label>
       </div>
 
@@ -157,16 +170,16 @@ export default function TodayView({ contacts, now, filters, selectedId, onFilter
       ) : (
         <div className="space-y-7">
           {groups.filter((group) => group.contacts.length > 0).map((group) => (
-            <section key={group.id} aria-labelledby={`group-${group.id}`}>
-              <div className="mb-2 flex flex-wrap items-baseline gap-x-2 gap-y-1">
-                {group.id === "missed" ? <AlertCircle className="urgency-overdue-ink size-4 self-center" aria-hidden="true" /> : <CalendarClock className="dc-text-muted size-4 self-center" aria-hidden="true" />}
+            <section key={group.id} className="queue-group" data-group={group.id} aria-labelledby={`group-${group.id}`}>
+              <div className="queue-group-heading" data-group={group.id}>
+                {group.id === "missed" ? <AlertCircle className="urgency-overdue-ink size-4 shrink-0" aria-hidden="true" /> : group.id === "ready" ? <PhoneCall className="size-4 shrink-0" aria-hidden="true" /> : group.id === "unscheduled" ? <Inbox className="size-4 shrink-0" aria-hidden="true" /> : <CalendarClock className="size-4 shrink-0" aria-hidden="true" />}
                 <h2 id={`group-${group.id}`} className="dc-text-primary font-semibold">{group.title}</h2>
-                <span className={`${group.id === "missed" ? "urgency-overdue-ink" : "dc-text-muted"} text-sm font-bold`}>{group.contacts.length}</span>
-                <span className="dc-text-faint text-sm">· {group.description}</span>
+                <span className="queue-group-count">{group.contacts.length}</span>
+                <span className="queue-group-description">· {group.description}</span>
               </div>
-              <div className={`queue-list ${group.id === "missed" ? "queue-list-overdue" : ""}`}>
-                {group.contacts.map((contact, index) => (
-                  <QueueContactRow key={contact.id} contact={contact} now={now} selected={selectedId === contact.id} index={index} onOpen={() => onOpenContact(contact)} />
+              <div className="queue-list">
+                {group.contacts.map((contact) => (
+                  <QueueContactRow key={contact.id} contact={contact} now={now} selected={selectedId === contact.id} onOpen={() => onOpenContact(contact)} />
                 ))}
               </div>
             </section>

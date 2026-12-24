@@ -5,9 +5,10 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import Navbar from "@/components/layout/Navbar";
 import { COLUMN_LABEL_CS } from "./allowedMoves";
 import ContactDetail from "./ContactDetail";
-import { openAcceptedContactInWork } from "./detailNavigation";
+import { nextInSession, type WorkspaceInput } from "./workspaceLogic";
 import { ACTIVITY_LABEL } from "./labels";
-import OutcomeModal from "./OutcomeModal";
+import { filterQueueContacts, orderWorkQueue } from "./queueLogic";
+import { filterNewContacts } from "./newContactsLogic";
 import NewContactsView from "./NewContactsView";
 import MoveConfirmationModal from "./MoveConfirmationModal";
 import ProcessBoard from "./ProcessBoard";
@@ -32,7 +33,8 @@ export default function CallingModuleLayout() {
   const { filters, view } = ui.state;
   const { newFilters } = ui.state;
   const [selectedId, setSelectedId] = useState<string | null>(null);
-  const [outcomeOpen, setOutcomeOpen] = useState(false);
+  const [sessionIds, setSessionIds] = useState<string[]>([]);
+  const [visited, setVisited] = useState<string[]>([]);
   const [scheduleOpen, setScheduleOpen] = useState(false);
   const [pendingMove, setPendingMove] = useState<ColumnId | null>(null);
   const [pendingBoardMove, setPendingBoardMove] = useState<{ draft: ContactMoveDraft; focusId: string } | null>(null);
@@ -74,8 +76,30 @@ export default function CallingModuleLayout() {
     () => board.state?.contacts.find((contact) => contact.id === selectedId) ?? null,
     [board.state, selectedId],
   );
+  const nextContact = selectedId && board.state ? nextInSession(sessionIds, selectedId, board.state.contacts, visited) : null;
+
+  function advanceContact() {
+    if (selectedId) setVisited(previous => [...previous, selectedId]);
+    if (nextContact) { setSelectedId(nextContact.id); setFeedback(null); setNow(Date.now()); }
+    else { closeDetail(detailOrigin); setBoardNotice("Výběr je dokončený. Další naplánované aktivity zůstávají ve frontě."); }
+  }
+  function handleWorkspace(input: WorkspaceInput): SubmitResult {
+    if (!selectedContact) return { accepted: false, reason: "stale", message: "Kontakt není dostupný." };
+    const result = board.saveWorkspace(selectedContact.id, input.kind === "meeting" ? { ...input, expectedUpdatedAt: selectedContact.statusUpdatedAt } : input);
+    if (!result.accepted) return { accepted: false, reason: result.reason, message: rejectionMessage(result.reason) };
+    setFeedback(input.kind === "note" ? null : {
+      title: input.kind === "reopen" ? "Jednání znovu otevřeno" : "Výsledek schůzky uložen",
+      description: input.kind === "reopen" ? "Kontakt je zpět v K řešení. Předchozí historie zůstala zachována." : `Nový stav: ${COLUMN_LABEL_CS[result.contact.status]}.`,
+      nextStep: result.contact.nextActivity ? `${ACTIVITY_LABEL[result.contact.nextActivity.type]} · ${formatPragueDateTimePrecise(result.contact.nextActivity.dueAt)}` : undefined,
+    });
+    setAnnouncement(input.kind === "note" ? "Poznámka uložena bez pokusu o hovor." : input.kind === "reopen" ? "Kontakt vrácen do fronty. Historie zůstala zachována." : "Výsledek schůzky a další krok byly uloženy.");
+    return { accepted: true };
+  }
 
   function openContact(contact: Contact) {
+    const visible = view === "today" ? orderWorkQueue(filterQueueContacts(board.state?.contacts ?? [], filters), now) : view === "new" ? filterNewContacts(board.state?.contacts ?? [], newFilters) : [contact];
+    setSessionIds(visible.map(item => item.id));
+    setVisited([]);
     startedContactRef.current = null;
     setDetailOrigin(view);
     setSelectedId(contact.id);
@@ -119,20 +143,10 @@ export default function CallingModuleLayout() {
     if (selectedId) setFocusRequest({ contactId: selectedId, view: returnView });
     if (returnView !== view) ui.setView(returnView);
     setSelectedId(null);
-    setOutcomeOpen(false);
+
     setScheduleOpen(false);
     setPendingMove(null);
     setFeedback(null);
-  }
-
-  function openInWork() {
-    if (!selectedContact || selectedContact.status !== "to_call") return;
-    const transition = openAcceptedContactInWork(selectedContact.id);
-    ui.setView(transition.view);
-    setDetailOrigin(transition.detailOrigin);
-    setSelectedId(transition.selectedId);
-    setFeedback(null);
-    setAnnouncement(`${selectedContact.name} je otevřený v pracovním kontextu.`);
   }
 
   function handleOutcome(input: OutcomeInput): SubmitResult {
@@ -213,6 +227,9 @@ export default function CallingModuleLayout() {
 
   function resetDemo() {
     board.resetDemo();
+    try {
+      Object.keys(sessionStorage).filter(key => key.startsWith("dc-work-") || key.startsWith("digital-call-draft-")).forEach(key => sessionStorage.removeItem(key));
+    } catch { /* Draft storage may be unavailable. */ }
     setJustStarted(false);
     ui.reset();
     closeDetail("today");
@@ -256,20 +273,18 @@ export default function CallingModuleLayout() {
         <ContactDetail
           contact={selectedContact}
           now={now}
-          active={!outcomeOpen && !scheduleOpen && pendingMove === null}
+          key={selectedContact.id}
+          active={!scheduleOpen && pendingMove === null}
           feedback={feedback}
           onClose={() => closeDetail()}
-          originView={detailOrigin}
-          onBackToOrigin={() => closeDetail(detailOrigin)}
-          onOpenInWork={openInWork}
-          onDismissFeedback={() => setFeedback(null)}
           onMove={requestMove}
-          onRecordOutcome={() => { setNow(Date.now()); setOutcomeOpen(true); }}
+          onOutcome={handleOutcome}
+          onWorkspace={handleWorkspace}
+          onAdvance={advanceContact}
+          nextName={nextContact?.name}
+          position={`${sessionIds.indexOf(selectedContact.id) + 1} z ${sessionIds.length} ve výběru`}
           onSchedule={() => { setNow(Date.now()); setScheduleOpen(true); }}
         />
-      ) : null}
-      {selectedContact && outcomeOpen ? (
-        <OutcomeModal contact={selectedContact} now={now} onClose={() => setOutcomeOpen(false)} onSubmit={handleOutcome} />
       ) : null}
       {selectedContact && scheduleOpen ? (
         <ScheduleModal contact={selectedContact} now={now} onClose={() => setScheduleOpen(false)} onSubmit={handleSchedule} />

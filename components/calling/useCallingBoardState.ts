@@ -16,6 +16,7 @@ import {
   type BoardOperationResult,
 } from "./stateLogic";
 import type { ColumnId, DemoState, OutcomeInput, ScheduleInput } from "./types";
+import type { WorkspaceInput } from "./workspaceLogic";
 import type { ContactMoveDraft } from "./types";
 
 function getLocalStorage(): Storage | null {
@@ -85,6 +86,9 @@ export function useCallingBoardState() {
     return result;
   }, []);
 
+  const saveWorkspace = useCallback((contactId: string, input: WorkspaceInput) =>
+    commit({ kind: "workspace", contactId, input }), [commit]);
+
   const moveContact = useCallback((contactId: string, target: ColumnId) =>
     commit({ kind: "move", contactId, target }), [commit]);
 
@@ -136,6 +140,7 @@ export function useCallingBoardState() {
     contactsByStatus,
     storageNotice,
     dismissStorageNotice: () => setStorageNotice(null),
+    saveWorkspace,
     moveContact,
     recordOutcome,
     scheduleActivity,
